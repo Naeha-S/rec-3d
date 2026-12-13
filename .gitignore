@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.arena/
 __pycache__/
 *.pyc
 *.tsbuildinfo

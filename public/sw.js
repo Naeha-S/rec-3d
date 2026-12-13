@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rec-campus-3d-v1';
+const CACHE_NAME = 'rec-campus-run-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -2,7 +2,7 @@
   "name": "rec-3d",
   "private": true,
   "version": "1.0.0",
-  "description": "Static low-poly 3D campus orientation map for Rajalakshmi Engineering College, Thandalam, Chennai",
+  "description": "Free-roam endless runner and low-poly 3D campus map for Rajalakshmi Engineering College, Thandalam, Chennai",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -10,6 +10,7 @@
     "build:pages": "GITHUB_PAGES=true npm run build",
     "preview": "vite preview --host 0.0.0.0",
     "budget": "node scripts/check-budget.mjs",
+    "fairness": "node scripts/test-fairness.mjs",
     "data:osm": "python3 scripts/fetch_osm.py",
     "data:elev": "python3 scripts/fetch_elevation.py",
     "data:project": "python3 scripts/project.py"
