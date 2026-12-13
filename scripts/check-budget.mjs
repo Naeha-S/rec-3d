@@ -24,6 +24,10 @@ const DIST_ASSETS = path.join(ROOT, 'dist', 'assets');
 const MAX_TRIS = 150_000;
 const MAX_GZIP_KB = 400;
 const MAX_WIN_TRIS_PER_BLDG = 900;
+const STREAM_RADIUS = 2;
+const STREAM_CELLS = (STREAM_RADIUS * 2 + 1) ** 2;
+const MAX_STREAM_TREES_PER_CELL = 4;
+const MAX_STREAM_DRAW_CALLS = 12;
 
 let failed = false;
 function fail(msg) {
@@ -134,6 +138,32 @@ for (const pr of campus.props ?? []) {
 }
 const boundaryWallTris = 26 * 8 + 420; // wall + elevated basketball deck/hoops + side court fence
 
+// Worst-case live procedural window: 25 pooled 40 m cells, 4 low-poly trees,
+// one hazard and one reward per cell. All objects are instanced by type.
+const geometryTris = (geometry) => {
+  const count = geometry.index ? geometry.index.count : geometry.attributes.position.count;
+  geometry.dispose();
+  return count / 3;
+};
+const planeTris = geometryTris(new THREE.PlaneGeometry(40, 40));
+const roadTris = geometryTris(new THREE.PlaneGeometry(40, 6));
+const streamTreeTris =
+  geometryTris(new THREE.CylinderGeometry(0.17, 0.32, 3.2, 5)) +
+  geometryTris(new THREE.ConeGeometry(1.9, 6.2, 5));
+const maxStreamObstacleTris = Math.max(
+  geometryTris(new THREE.BoxGeometry(0.34, 0.72, 1.58)),
+  geometryTris(new THREE.BoxGeometry(1.72, 0.72, 0.76)),
+  geometryTris(new THREE.BoxGeometry(0.18, 2.35, 2.42)),
+  geometryTris(new THREE.CapsuleGeometry(0.34, 0.56, 3, 5)),
+  geometryTris(new THREE.BoxGeometry(1.18, 0.9, 0.84)),
+  geometryTris(new THREE.CircleGeometry(1.25, 10))
+);
+const streamPickupTris = geometryTris(new THREE.TorusGeometry(0.38, 0.1, 5, 10));
+const proceduralTris = Math.round(
+  STREAM_CELLS * (planeTris + roadTris * 2 + MAX_STREAM_TREES_PER_CELL * streamTreeTris + maxStreamObstacleTris + streamPickupTris)
+);
+const proceduralDrawCalls = 4 + 6 + 1; // Ground, roads, tree trunk/crown, six hazard pools, reward pool
+
 const totalTris =
   Math.round(groundTris) +
   Math.round(buildingTris) +
@@ -142,18 +172,24 @@ const totalTris =
   Math.round(foliageTris) +
   Math.round(lampTris) +
   propsTris +
-  boundaryWallTris;
+  boundaryWallTris +
+  proceduralTris;
 
 console.log(
   `   Triangle breakdown -> Ground: ${groundTris.toLocaleString()}, Buildings+Roofs: ${Math.round(
     buildingTris
-  ).toLocaleString()}, Windows: ${windowTris.toLocaleString()}, Paths: ${pathTris.toLocaleString()}, Foliage (instanced): ${foliageTris.toLocaleString()}, Lamps+Props: ${(lampTris + propsTris).toLocaleString()}, Wall+Courts: ${boundaryWallTris}`
+  ).toLocaleString()}, Windows: ${windowTris.toLocaleString()}, Paths: ${pathTris.toLocaleString()}, Foliage (instanced): ${foliageTris.toLocaleString()}, Lamps+Props: ${(lampTris + propsTris).toLocaleString()}, Wall+Courts: ${boundaryWallTris}, Streamed chunks (worst case): ${proceduralTris.toLocaleString()}`
 );
 
 if (totalTris > MAX_TRIS) {
   fail(`Total scene triangles ${totalTris.toLocaleString()} exceeds budget ${MAX_TRIS.toLocaleString()}`);
 } else {
   pass(`Triangle budget: ${totalTris.toLocaleString()} / ${MAX_TRIS.toLocaleString()} tris (${((totalTris / MAX_TRIS) * 100).toFixed(1)}%)`);
+}
+if (proceduralDrawCalls > MAX_STREAM_DRAW_CALLS) {
+  fail(`Streamed scene uses ${proceduralDrawCalls} draw calls; cap is ${MAX_STREAM_DRAW_CALLS}.`);
+} else {
+  pass(`Streamed scene draw-call budget: ${proceduralDrawCalls} / ${MAX_STREAM_DRAW_CALLS} pooled calls.`);
 }
 
 // 3. Gzipped JS bundle size audit (if dist/ exists)

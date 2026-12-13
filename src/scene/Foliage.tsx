@@ -1,12 +1,47 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { ElevationData, FoliageItem } from '../types';
+import type { GameRuntime } from '../game/types';
 import { sampleElevation } from '../logic/elevation';
 
 interface FoliageProps {
   foliage: FoliageItem[];
   elevation: ElevationData;
   castShadow: boolean;
+  lowQuality?: boolean;
+  fadeRunner?: React.MutableRefObject<GameRuntime>;
+}
+
+function createFoliageFadeGeometry(source: THREE.BufferGeometry, count: number): THREE.BufferGeometry {
+  const geometry = source.clone();
+  geometry.setAttribute(
+    'instanceFade',
+    new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, count)).fill(1), 1)
+  );
+  return geometry;
+}
+
+function createFoliageFadeMaterial(): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, transparent: true, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nattribute float instanceFade;\nvarying float vInstanceFade;'
+    ).replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvInstanceFade = instanceFade;'
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying float vInstanceFade;'
+    ).replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.a *= vInstanceFade;'
+    );
+  };
+  material.customProgramCacheKey = () => 'rec-runner-foliage-fade-v1';
+  return material;
 }
 
 interface ColoredPart {
@@ -87,16 +122,16 @@ const INSTANCE_LEAF_TINTS = [
   '#f3f9e6', // bright monsoon foliage
 ];
 
-export function Foliage({ foliage, elevation, castShadow }: FoliageProps) {
+export function Foliage({ foliage, elevation, castShadow, lowQuality = false, fadeRunner }: FoliageProps) {
   const treeRef = useRef<THREE.InstancedMesh>(null);
   const rainTreeRef = useRef<THREE.InstancedMesh>(null);
   const palmRef = useRef<THREE.InstancedMesh>(null);
   const shrubRef = useRef<THREE.InstancedMesh>(null);
 
-  const trees = useMemo(() => foliage.filter((f) => f.kind === 'tree'), [foliage]);
-  const rainTrees = useMemo(() => foliage.filter((f) => f.kind === 'rain_tree'), [foliage]);
-  const palms = useMemo(() => foliage.filter((f) => f.kind === 'palm'), [foliage]);
-  const shrubs = useMemo(() => foliage.filter((f) => f.kind === 'shrub'), [foliage]);
+  const trees = useMemo(() => foliage.filter((f, index) => f.kind === 'tree' && (!lowQuality || index % 2 === 0)), [foliage, lowQuality]);
+  const rainTrees = useMemo(() => foliage.filter((f, index) => f.kind === 'rain_tree' && (!lowQuality || index % 2 === 0)), [foliage, lowQuality]);
+  const palms = useMemo(() => foliage.filter((f, index) => f.kind === 'palm' && (!lowQuality || index % 2 === 0)), [foliage, lowQuality]);
+  const shrubs = useMemo(() => foliage.filter((f, index) => f.kind === 'shrub' && (!lowQuality || index % 2 === 0)), [foliage, lowQuality]);
   const hedges = useMemo(
     () => foliage.filter((f) => f.kind === 'hedge' && f.span && f.span.length >= 2),
     [foliage]
@@ -312,6 +347,15 @@ export function Foliage({ foliage, elevation, castShadow }: FoliageProps) {
     };
   }, [hedges, elevation]);
 
+  const fadeGeometries = useMemo(() => ({
+    tree: createFoliageFadeGeometry(treeProto, trees.length),
+    rainTree: createFoliageFadeGeometry(rainTreeProto, rainTrees.length),
+    palm: createFoliageFadeGeometry(palmProto, palms.length),
+    shrub: createFoliageFadeGeometry(shrubProto, shrubs.length),
+  }), [treeProto, rainTreeProto, palmProto, shrubProto, trees.length, rainTrees.length, palms.length, shrubs.length]);
+  const fadeMaterial = useMemo(() => createFoliageFadeMaterial(), []);
+  const fadeFrame = useRef(0);
+
   useEffect(() => {
     const dummy = new THREE.Object3D();
     const tint = new THREE.Color();
@@ -363,49 +407,83 @@ export function Foliage({ foliage, elevation, castShadow }: FoliageProps) {
     populateInstances(shrubRef.current, shrubs, 1.6, 3.0, 0.08);
   }, [trees, rainTrees, palms, shrubs, elevation]);
 
+  useFrame(() => {
+    if (!fadeRunner || ++fadeFrame.current % 4 !== 0) return;
+    const runner = fadeRunner.current;
+    const fx = Math.sin(runner.heading);
+    const fz = -Math.cos(runner.heading);
+    const groups = [
+      { items: trees, mesh: treeRef.current, geometry: fadeGeometries.tree },
+      { items: rainTrees, mesh: rainTreeRef.current, geometry: fadeGeometries.rainTree },
+      { items: palms, mesh: palmRef.current, geometry: fadeGeometries.palm },
+      { items: shrubs, mesh: shrubRef.current, geometry: fadeGeometries.shrub },
+    ];
+    for (const group of groups) {
+      if (!group.mesh || group.items.length === 0) continue;
+      const attribute = group.geometry.getAttribute('instanceFade') as THREE.InstancedBufferAttribute;
+      const values = attribute.array as Float32Array;
+      let changed = false;
+      group.items.forEach((item, index) => {
+        const dx = item.x - runner.positionX;
+        const dz = item.z - runner.positionZ;
+        const ahead = dx * fx + dz * fz;
+        const side = Math.abs(dx * Math.cos(runner.heading) + dz * Math.sin(runner.heading));
+        const distance = Math.hypot(dx, dz);
+        const fade = ahead < -0.5 && distance < 12.5 && side < 5.2
+          ? Math.max(0.055, THREE.MathUtils.smoothstep(distance, 1.3, 10.5))
+          : 1;
+        if (Math.abs(values[index] - fade) > 0.025) {
+          values[index] = fade;
+          changed = true;
+        }
+      });
+      if (changed) attribute.needsUpdate = true;
+    }
+  });
+
   return (
     <group name="campus-foliage-group">
       {trees.length > 0 && (
         <instancedMesh
           ref={treeRef}
-          args={[treeProto, undefined, trees.length]}
+          args={[fadeGeometries.tree, undefined, trees.length]}
           castShadow={castShadow}
           receiveShadow={castShadow}
         >
-          <meshStandardMaterial vertexColors roughness={0.9} metalness={0.0} flatShading />
+          <primitive object={fadeMaterial} attach="material" />
         </instancedMesh>
       )}
 
       {rainTrees.length > 0 && (
         <instancedMesh
           ref={rainTreeRef}
-          args={[rainTreeProto, undefined, rainTrees.length]}
+          args={[fadeGeometries.rainTree, undefined, rainTrees.length]}
           castShadow={castShadow}
           receiveShadow={castShadow}
         >
-          <meshStandardMaterial vertexColors roughness={0.89} metalness={0.0} flatShading />
+          <primitive object={fadeMaterial} attach="material" />
         </instancedMesh>
       )}
 
       {palms.length > 0 && (
         <instancedMesh
           ref={palmRef}
-          args={[palmProto, undefined, palms.length]}
+          args={[fadeGeometries.palm, undefined, palms.length]}
           castShadow={castShadow}
           receiveShadow={castShadow}
         >
-          <meshStandardMaterial vertexColors roughness={0.86} metalness={0.0} flatShading />
+          <primitive object={fadeMaterial} attach="material" />
         </instancedMesh>
       )}
 
       {shrubs.length > 0 && (
         <instancedMesh
           ref={shrubRef}
-          args={[shrubProto, undefined, shrubs.length]}
+          args={[fadeGeometries.shrub, undefined, shrubs.length]}
           castShadow={false}
           receiveShadow={castShadow}
         >
-          <meshStandardMaterial vertexColors roughness={0.93} metalness={0.0} flatShading />
+          <primitive object={fadeMaterial} attach="material" />
         </instancedMesh>
       )}
 

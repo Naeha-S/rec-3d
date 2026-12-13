@@ -1,8 +1,22 @@
-# REC 3D — Rajalakshmi Engineering College (Thandalam)
+# REC RUN + REC 3D — Rajalakshmi Engineering College (Thandalam)
 
-An interactive, architectural 3D campus map and standalone **Blender 3.6 / 4.x scene generator** for **Rajalakshmi Engineering College (REC), Thandalam, Chennai** (`13.0088° N, 80.0036° E`).
+**REC RUN** is a free-roam endless runner set on the real Rajalakshmi Engineering College campus in Thandalam, Chennai (`13.0088° N, 80.0036° E`). It opens with a compact runner setup; the full interactive **REC 3D campus map** remains available from the header. Both experiences share the measured roads, building footprints, landscape, and terrain.
 
-Built with **Vite + React + TypeScript**, **Three.js / `@react-three/fiber` / `@react-three/drei`**, **Tailwind CSS**, and **`zod`**. Every building footprint, REC vermilion/white facade trim, custom campus landmark (`Aadhi Statue`, `Maggi Hotspot`, `6th Sense Garden`, `Hut Cafe`, `White Stairs`, `A Block` rotundas & fountain), cobblestone walkway, sports court, tree, street lamp, bench, and trash can is driven procedurally from [`public/campus.json`](public/campus.json) — **zero external `.glb` downloads, zero runtime network calls, zero API keys, and offline-capable after first load**.
+Built with **Vite + React + TypeScript**, **Three.js / `@react-three/fiber` / `@react-three/drei`**, **Tailwind CSS**, and **`zod`**. Campus geometry is loaded from [`public/campus.json`](public/campus.json) and rendered procedurally—no external `.glb` downloads or API keys. The 3D experience uses midday lighting, terrain-aware elevation, instanced foliage, and a reduced-rendering mode (no real-time shadows or post-processing) to keep the runner responsive on phones.
+
+### REC RUN — Campus Endless Runner
+
+Choose a gender presentation and year before starting. The year sets the player's ID tag: **brown for year 1, red for year 2, yellow for year 3, and green for year 4**. A stocky Student Care staffer in a pale periwinkle shirt, black trousers, and blue ID follows as the runner steers freely from the Main Gate across the surveyed roads, grass, courts, and quad. Once outside the campus terrain, pooled 40 m chunks extend the world with connected road strips, trees, and deterministic hazards.
+
+| Action | Touch | Keyboard |
+| :--- | :--- | :--- |
+| Steer | Drag or swipe left / right | Hold `←` / `→` or `A` / `D` |
+| Jump | Tap or swipe up | `↑`, `W`, or `Space` |
+| Slide | Swipe down | `↓` or `S` |
+| Pause | Pause button | `Esc` or `P` |
+| Restart after a run | Run it back | `Space` or `Enter` |
+
+Barricades, benches, exam banners, crowds, carts, and puddles use consistent stumble / wall-slide collisions. A stable seed builds each chunk and reserves a **2.6 m safe corridor** at the max burst pace. Coins, **OD slips** (one close-call cover), **club events** (2× score), and **hackathons** (speed bursts) sit on riskier lines. The Student Care gap tightens as speed ramps to its cap; difficulty then plateaus for long runs. Best score and distance are saved locally when browser storage is available.
 
 ### Standalone Blender Script (`rec_campus_blender.py`)
 Want to render high-resolution Cycles/EEVEE stills or flythroughs in Blender?
@@ -35,7 +49,7 @@ Want to render high-resolution Cycles/EEVEE stills or flythroughs in Blender?
 
 ## Key Features
 
-- **35 Authentic Campus Structures & 142 Searchable Rooms/Labs:** Exact physical heights (`height_m`) and floor counts (`levels`) across Academic blocks (`A Block` 12 m/3F with 3D red `"RAJALAKSHMI ENGINEERING COLLEGE"` rooftop sign, striped cylindrical rotundas & north Fountain loop, `B Block` 18 m/5F, `C Block` 14 m/3F, `D Block` 30 m/8F, `I Block` 20 m/5F, `J Block & Library` 16 m/4F, `Idea Factory` 15 m/2F, `Workshop Lab 1` & `Workshop Lab 2` 9 m/1F, `TPT Dept & EB Block` 16 m/4F, `Tech Lounge`), all 5 Hostels (`Boys Hostel` 26 m/7F, `Teachers Hostel` 26 m/7F, `Emerald` 25 m/7F, `Ladies Hostel 3` 24 m/6F, `Ruby` 20 m/5F), custom architectural landmarks (`Main Security Gate` arch, Blackbuck `Aadhi Statue` roundabout, 3-step `White Stairs`, open-pavilion `Hut Cafe`, square red `Maggi Hotspot`, `Garden Cafe · 6th Sense Garden`, high-bay `REC Cafe` & `Indoor Auditorium` sheds, enclosed `Swimming Pool Complex`), and the 4 courts (including the elevated `Basketball Court` & all-around fenced side court) bordering the grassy central ground.
+- **37 Authentic Campus Structures & 144 Searchable Rooms/Labs:** Exact physical heights (`height_m`) and floor counts (`levels`) across Academic blocks (`A Block` 12 m/3F with 3D red `"RAJALAKSHMI ENGINEERING COLLEGE"` rooftop sign, striped cylindrical rotundas & north Fountain loop, `B Block` 18 m/5F, `C Block` 14 m/3F, `D Block` 30 m/8F, `I Block` 20 m/5F, `J Block & Library` 16 m/4F, `Idea Factory` 15 m/2F, `Workshop Lab 1` & `Workshop Lab 2` 9 m/1F, `TPT Dept & EB Block` 16 m/4F, `Tech Lounge`), all 5 Hostels (`Boys Hostel` 26 m/7F, `Teachers Hostel` 26 m/7F, `Emerald` 25 m/7F, `Ladies Hostel 3` 24 m/6F, `Ruby` 20 m/5F), custom architectural landmarks (`Main Security Gate` arch, Blackbuck `Aadhi Statue` roundabout, 3-step `White Stairs`, open-pavilion `Hut Cafe`, square red `Maggi Hotspot`, `Garden Cafe · 6th Sense Garden`, high-bay `REC Cafe` & `Indoor Auditorium` sheds, enclosed `Swimming Pool Complex`), and the 4 courts (including the elevated `Basketball Court` & all-around fenced side court) bordering the grassy central ground.
 - **Dense Vertex-Colored Instanced Foliage (`1,175` Trees across 4 Prototypes) & Campus Furniture (`111` Lamps, `81` Benches & Bins):** Tropical crowns, spreading rain trees, coconut/palmyra palms, and ornamental shrubs rendered via `THREE.InstancedMesh` alongside instanced street lights, wooden benches, and trash cans across campus avenues, courts, and plazas.
 - **Architectural-Model Post-Processing (`PostFX.tsx`):** `EffectComposer` + `RenderPass` + `UnrealBloomPass` + `OutputPass` scaled automatically by quality tier (`off` on low, `0.5×` bloom buffer on medium, `0.85×` bloom + `4× MSAA` `HalfFloatType` target on high) for crisp daylight highlights and warm night glow on windows, street lamps, and rooftop signage.
 - **Instant Room & HoD Search (`Ctrl+K`):** Sub-50 ms fuzzy search across all blocks, HoD cabins (`"ECE HoD"`), seminar halls (`"Purple Hall"`), labs (`"TIFAC-CORE"`, `"ISAAC ASIMOV"`, `"Fluid Mechanics"`), and hostels with full keyboard navigation (`↑`/`↓`, `Enter` flies & routes, `Esc` closes).
@@ -64,15 +78,20 @@ Open `http://localhost:5173` in any WebGL2-capable desktop or mobile browser.
 ### Production Build & Budget Verification
 
 ```bash
+npx tsc -b
 npm run build
 npm run budget
+npm run fairness
 npm run preview
 ```
 
 `npm run budget` executes [`scripts/check-budget.mjs`](scripts/check-budget.mjs), which enforces:
-1. **Scene Triangle Ceiling (`<= 150,000` tris):** Current world measures **`127,316` static geometry tris** (`~134,130` live WebGL tris including sky dome & post-processing — **84.9%** of ceiling).
-2. **Gzipped JS Bundle Ceiling (`<= 400 KB`):** Current production build totals **`311.7 KB` gzipped** across all chunks (`index`, `vendor`, `r3f`, `three` + `EffectComposer`/`UnrealBloomPass` — **77.9%** of ceiling).
-3. **Strict Data Integrity:** Validates unique kebab-case IDs, polygon rings, `height_m` & `levels`, room coverage, and `verified` footprints.
+1. **Scene Triangle Ceiling (`<= 150,000` tris):** Includes the worst-case streamed-chunk window; current check is **`144,978` tris**.
+2. **Gzipped JS Bundle Ceiling (`<= 400 KB`):** Current production build is **`330.4 KB` gzipped** across all JS chunks.
+3. **Draw-call Ceiling:** The streamed world uses **11 / 12** pooled draw calls.
+4. **Campus Data Integrity:** Validates verified footprints and searchable rooms.
+
+`npm run fairness` executes [`scripts/test-fairness.mjs`](scripts/test-fairness.mjs): a headless max-speed bot covers 50 deterministic seeds over 5 km each and checks safe-corridor width and hazard reaction spacing.
 
 ---
 
@@ -119,13 +138,16 @@ rec-3d/
 │   ├── fetch_elevation.py        # Extracts & bare-earth filters NASA SRTM1 30 m DEM to 5 m grid
 │   ├── project.py                # Reconciles REC.kml + OSM + DEM -> public/campus.json
 │   ├── build_campus.py           # Optional headless Blender script -> low-poly .glb export
-│   └── check-budget.mjs          # Enforces <=150k triangles & <=400 KB gzipped JS
+│   ├── check-budget.mjs          # Triangle, streamed draw-call, and bundle budget
+│   └── test-fairness.mjs         # 50-seed, 5 km headless obstacle fairness bot
 ├── src/
 │   ├── data/load.ts              # Progress-tracked fetch + strict Zod validation + 404/schema fallback
 │   ├── logic/                    # elevation.ts, solar.ts, route.ts (A*), search.ts, tour.ts
 │   ├── scene/                    # Ground, Buildings, Windows, Foliage, Lamps, Paths, Sky, CampusScene
-│   ├── ui/                       # Search, Toolbar, TimeControls, Chips, Loader, About
-│   ├── App.tsx                   # Top-level state, keyboard bindings & responsive HUD
+│   ├── game/                     # Free-roam runner, streamed chunks, collisions, and campus characters
+│   ├── ui/                       # Search, Toolbar, TimeControls, Chips, Loader, About (3D map)
+│   ├── App.tsx                   # REC RUN onboarding, simulation, controls & game HUD
+│   ├── CampusMap.tsx             # Original interactive campus map experience
 │   └── main.tsx                  # Entry point & service worker registration
 ├── ATTRIBUTION.md                # Dated ODbL, SRTM & campus KML data provenance
 ├── LICENSE                       # MIT License (code)
