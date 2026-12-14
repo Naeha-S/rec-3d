@@ -1,9 +1,11 @@
 import type { Building, CampusData } from '../types';
 import { getElevationBounds, getPolygonCentroid, sampleElevation } from '../logic/elevation';
 
-export const START_WARMUP_METRES = 85;
+export const START_WARMUP_METRES = 35;
 export const PLAYER_RADIUS = 0.52;
 const COLLISION_CELL = 20;
+const PATH_CELL = 32;
+const PATH_EDGE_MARGIN = 0.3;
 
 export interface RunnerStart {
   x: number;
@@ -17,6 +19,22 @@ type WorldCollider =
 
 export interface WorldCollisionField {
   cells: Map<string, WorldCollider[]>;
+  elevation: CampusData['elevation'];
+  surveyedPaths: CampusPathField;
+}
+
+interface PathCorridorSegment {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  radius: number;
+}
+
+export interface CampusPathField {
+  cells: Map<string, PathCorridorSegment[]>;
+  elevation: CampusData['elevation'];
+  structures: Extract<WorldCollider, { kind: 'polygon' }>[];
 }
 
 export interface LandmarkTarget {
@@ -40,6 +58,38 @@ function boundsOf(points: [number, number][]) {
     }),
     { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
   );
+}
+
+type StructureCollider = Extract<WorldCollider, { kind: 'polygon' }>;
+
+function buildStructureColliders(campus: CampusData): StructureCollider[] {
+  const structures: StructureCollider[] = [];
+  for (const building of campus.buildings) {
+    if (building.polygon.length < 3) continue;
+    const [cx, cz] = getPolygonCentroid(building.polygon);
+    const baseY = sampleElevation(campus.elevation, cx, cz);
+    const isSkybridge = building.style === 'skybridge';
+    structures.push({
+      id: `building:${building.id}`,
+      kind: 'polygon',
+      polygon: building.polygon,
+      ...boundsOf(building.polygon),
+      minY: baseY + (isSkybridge ? 4.0 : -0.5),
+      maxY: baseY + (isSkybridge ? 7.5 : building.height_m + 1),
+    });
+  }
+  for (const area of campus.areas) {
+    if (area.kind !== 'water' || area.polygon.length < 3) continue;
+    structures.push({
+      id: `water:${area.id}`,
+      kind: 'polygon',
+      polygon: area.polygon,
+      ...boundsOf(area.polygon),
+      minY: -1,
+      maxY: 4,
+    });
+  }
+  return structures;
 }
 
 function addCollider(field: WorldCollisionField, collider: WorldCollider) {
@@ -97,7 +147,9 @@ function polygonClearance(x: number, z: number, polygon: [number, number][], rad
 
 /** Finds a point 8 m inside the surveyed Main Gate road and its inward heading. */
 export function getRunnerStart(campus: CampusData): RunnerStart {
-  const path = campus.paths.find((item) => item.id === 'p-gate-to-aadhi');
+  // Start just outside the NH-48 entrance arch so the opening run passes through the college gate.
+  const path = campus.paths.find((item) => item.id === 'p-gate-approach') ??
+    campus.paths.find((item) => item.id === 'p-gate-to-aadhi');
   if (!path || path.points.length < 2) return { x: -132, z: -195, heading: Math.PI * 0.74 };
   const [ax, az] = path.points[0];
   const [bx, bz] = path.points[1];
@@ -108,39 +160,96 @@ export function getRunnerStart(campus: CampusData): RunnerStart {
   return { x, z, heading: Math.atan2((bx - ax) / length, -(bz - az) / length) };
 }
 
+/** Pre-index every surveyed campus path for fast, strict movement checks. */
+export function buildCampusPathField(campus: CampusData): CampusPathField {
+  const field: CampusPathField = {
+    cells: new Map(),
+    elevation: campus.elevation,
+    structures: buildStructureColliders(campus),
+  };
+  for (const path of campus.paths) {
+    if (path.points.length < 2) continue;
+    const radius = Math.max(0.18, path.width * 0.5 - PATH_EDGE_MARGIN);
+    for (let index = 0; index < path.points.length - 1; index += 1) {
+      const [ax, az] = path.points[index];
+      const [bx, bz] = path.points[index + 1];
+      const segment: PathCorridorSegment = { ax, az, bx, bz, radius };
+      const minCellX = Math.floor((Math.min(ax, bx) - radius) / PATH_CELL);
+      const maxCellX = Math.floor((Math.max(ax, bx) + radius) / PATH_CELL);
+      const minCellZ = Math.floor((Math.min(az, bz) - radius) / PATH_CELL);
+      const maxCellZ = Math.floor((Math.max(az, bz) + radius) / PATH_CELL);
+      for (let cellX = minCellX; cellX <= maxCellX; cellX += 1) {
+        for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ += 1) {
+          const key = cellKey(cellX, cellZ);
+          const bucket = field.cells.get(key);
+          if (bucket) bucket.push(segment);
+          else field.cells.set(key, [segment]);
+        }
+      }
+    }
+  }
+  return field;
+}
+
+/** True only inside the usable width of a surveyed road, service path, or footway. */
+export function isOnCampusPath(x: number, z: number, field: CampusPathField): boolean {
+  const cellX = Math.floor(x / PATH_CELL);
+  const cellZ = Math.floor(z / PATH_CELL);
+  for (const segment of field.cells.get(cellKey(cellX, cellZ)) ?? []) {
+    if (distanceToSegment(x, z, segment.ax, segment.az, segment.bx, segment.bz) <= segment.radius + 0.04) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A path pose must remain in the surveyed corridor and outside impassable areas like water. */
+export function isCampusPathPointClear(x: number, z: number, field: CampusPathField): boolean {
+  if (!isOnCampusPath(x, z, field)) return false;
+  const playerY = sampleElevation(field.elevation, x, z) + 1;
+  for (const structure of field.structures) {
+    // A mapped path is an intentional passage where surveyed geometry overlaps a footprint.
+    if (structure.id.startsWith('building:')) continue;
+    if (
+      (structure.minY !== undefined && playerY < structure.minY) ||
+      (structure.maxY !== undefined && playerY > structure.maxY) ||
+      x < structure.minX - PLAYER_RADIUS || x > structure.maxX + PLAYER_RADIUS ||
+      z < structure.minZ - PLAYER_RADIUS || z > structure.maxZ + PLAYER_RADIUS
+    ) continue;
+    if (!polygonClearance(x, z, structure.polygon, PLAYER_RADIUS)) return false;
+  }
+  return true;
+}
+
+/** Prevents a fast frame from cutting across a corner, grass, or a non-walkable area. */
+export function isCampusPathMoveClear(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  field: CampusPathField
+): boolean {
+  const distance = Math.hypot(toX - fromX, toZ - fromZ);
+  const steps = Math.max(1, Math.ceil(distance / 0.35));
+  for (let index = 1; index <= steps; index += 1) {
+    const t = index / steps;
+    if (!isCampusPathPointClear(fromX + (toX - fromX) * t, fromZ + (toZ - fromZ) * t, field)) return false;
+  }
+  return true;
+}
+
 export function buildWorldCollisionField(campus: CampusData): WorldCollisionField {
-  const field: WorldCollisionField = { cells: new Map() };
-  for (const building of campus.buildings) {
-    if (building.polygon.length < 3) continue;
-    const [cx, cz] = getPolygonCentroid(building.polygon);
-    const baseY = sampleElevation(campus.elevation, cx, cz);
-    addCollider(field, {
-      id: `building:${building.id}`,
-      kind: 'polygon',
-      polygon: building.polygon,
-      ...boundsOf(building.polygon),
-      minY: baseY - 0.5,
-      maxY: baseY + building.height_m + 1,
-    });
-  }
-  for (const area of campus.areas) {
-    if (area.kind !== 'water' || area.polygon.length < 3) continue;
-    addCollider(field, {
-      id: `water:${area.id}`,
-      kind: 'polygon',
-      polygon: area.polygon,
-      ...boundsOf(area.polygon),
-      minY: -1,
-      maxY: 4,
-    });
-  }
+  const surveyedPaths = buildCampusPathField(campus);
+  const field: WorldCollisionField = { cells: new Map(), elevation: campus.elevation, surveyedPaths };
+  for (const structure of surveyedPaths.structures) addCollider(field, structure);
   for (const prop of campus.props) {
+    const radius = prop.kind === 'bench' ? 1.28 : 0.68;
     addCollider(field, {
       id: `prop:${prop.kind}:${prop.x.toFixed(1)}:${prop.z.toFixed(1)}`,
       kind: 'circle',
       x: prop.x,
       z: prop.z,
-      radius: prop.kind === 'bench' ? 1.28 : 0.68,
+      radius,
       minY: sampleElevation(campus.elevation, prop.x, prop.z) - 0.2,
       maxY: sampleElevation(campus.elevation, prop.x, prop.z) + 2.2,
     });
@@ -148,12 +257,13 @@ export function buildWorldCollisionField(campus: CampusData): WorldCollisionFiel
   // Tree trunks and large shrubs are solid; crowns remain visual-only.
   for (const item of campus.foliage) {
     if (item.kind === 'hedge') continue;
+    const radius = item.kind === 'shrub' ? 0.92 : item.kind === 'palm' ? 0.48 : 0.62;
     addCollider(field, {
       id: `foliage:${item.id}`,
       kind: 'circle',
       x: item.x,
       z: item.z,
-      radius: item.kind === 'shrub' ? 0.92 : item.kind === 'palm' ? 0.48 : 0.62,
+      radius,
       minY: sampleElevation(campus.elevation, item.x, item.z) - 0.25,
       maxY: sampleElevation(campus.elevation, item.x, item.z) + item.height,
     });
@@ -170,13 +280,23 @@ export function isWorldPositionClear(
 ): boolean {
   const cellX = Math.floor(x / COLLISION_CELL);
   const cellZ = Math.floor(z / COLLISION_CELL);
+  const groundY = sampleElevation(field.elevation, x, z);
+  const playerY = y ?? groundY + 1;
+  const onSurveyedGroundPath = playerY >= groundY - 0.3 &&
+    playerY <= groundY + 2.2 &&
+    isOnCampusPath(x, z, field.surveyedPaths);
   const visited = new Set<string>();
   for (let cx = cellX - 1; cx <= cellX + 1; cx += 1) {
     for (let cz = cellZ - 1; cz <= cellZ + 1; cz += 1) {
       for (const collider of field.cells.get(cellKey(cx, cz)) ?? []) {
         if (visited.has(collider.id) || ignoredIds?.has(collider.id)) continue;
         visited.add(collider.id);
-        if (y !== undefined && ((collider.minY !== undefined && y < collider.minY) || (collider.maxY !== undefined && y > collider.maxY))) continue;
+        if ((collider.minY !== undefined && playerY < collider.minY) || (collider.maxY !== undefined && playerY > collider.maxY)) continue;
+        if (onSurveyedGroundPath && (
+          collider.id.startsWith('building:') ||
+          collider.id.startsWith('prop:') ||
+          collider.id.startsWith('foliage:')
+        )) continue;
         if (collider.kind === 'circle') {
           if (Math.hypot(x - collider.x, z - collider.z) < collider.radius + PLAYER_RADIUS) return false;
           continue;

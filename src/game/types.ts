@@ -7,8 +7,6 @@ export type GamePhase = 'intro' | 'playing' | 'paused' | 'caught';
 export const RUN_START_SPEED = 8;
 export const RUN_MAX_SPEED = 22;
 export const SPEED_BURST_MULTIPLIER = 1.16;
-export const TURN_RATE = 1.65;
-export const TURN_STEP = 0.42;
 export const JUMP_DURATION = 0.52;
 export const SLIDE_DURATION = 0.64;
 
@@ -23,8 +21,12 @@ export interface GameRuntime {
   startX: number;
   startZ: number;
   heading: number;
-  headingTarget: number;
-  steerInput: number;
+  pathFromNode: number;
+  pathToNode: number;
+  pathProgress: number;
+  pathLane: -1 | 0 | 1;
+  pathLanePosition: number;
+  pathTurnBlendIn: boolean;
   runDistance: number;
   speed: number;
   score: number;

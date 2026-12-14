@@ -2,7 +2,7 @@
   "name": "rec-3d",
   "private": true,
   "version": "1.0.0",
-  "description": "Free-roam endless runner and low-poly 3D campus map for Rajalakshmi Engineering College, Thandalam, Chennai",
+  "description": "Campus-path endless runner and low-poly 3D campus map for Rajalakshmi Engineering College, Thandalam, Chennai",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
