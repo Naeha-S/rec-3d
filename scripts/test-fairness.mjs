@@ -13,6 +13,8 @@ const {
   CHUNK_SIZE,
   generateProceduralChunk,
   MIN_HAZARD_SPACING,
+  HAZARD_SPACING_METRES,
+  OBSTACLE_KINDS,
   MIN_PASSAGE_WIDTH,
   MAX_SPEED_WITH_BURST,
   REACTION_SECONDS,
@@ -26,6 +28,7 @@ const PLAYER_RADIUS = 0.52;
 let chunksChecked = 0;
 let hazardsEncountered = 0;
 let minimumGap = Infinity;
+const obstacleKindsSeen = new Set();
 
 for (let runSeed = 1; runSeed <= SEED_COUNT; runSeed += 1) {
   const encounters = [];
@@ -38,6 +41,7 @@ for (let runSeed = 1; runSeed <= SEED_COUNT; runSeed += 1) {
     chunksChecked += 1;
 
     for (const hazard of first.obstacles) {
+      obstacleKindsSeen.add(hazard.kind);
       const corridorClearance = Math.abs(hazard.z - SAFE_LINE_Z) - (hazard.radius + PLAYER_RADIUS);
       assert.ok(
         corridorClearance * 2 >= MIN_PASSAGE_WIDTH,
@@ -77,6 +81,8 @@ for (let runSeed = 1; runSeed <= SEED_COUNT; runSeed += 1) {
 }
 
 assert.ok(chunksChecked >= SEED_COUNT * 125, 'the bot must cover at least 50 × 5 km of chunks');
+assert.ok(HAZARD_SPACING_METRES >= MIN_HAZARD_SPACING, 'hazard cadence must retain the reaction-safe margin');
+assert.deepEqual([...obstacleKindsSeen].sort(), [...OBSTACLE_KINDS].sort(), 'every obstacle type should appear in the fairness sample');
 console.log(
-  `✅ FAIRNESS BOT: ${SEED_COUNT} seeds × ${(RUN_METRES / 1000).toFixed(1)} km; ${chunksChecked.toLocaleString()} chunks, ${hazardsEncountered.toLocaleString()} hazards; min gap ${minimumGap.toFixed(2)} m vs ${MIN_HAZARD_SPACING.toFixed(2)} m required; reserved corridor ${(SAFE_HALF_WIDTH * 2).toFixed(1)} m at ${MAX_SPEED_WITH_BURST.toFixed(2)} m/s.`
+  `✅ FAIRNESS BOT: ${SEED_COUNT} seeds × ${(RUN_METRES / 1000).toFixed(1)} km; ${chunksChecked.toLocaleString()} chunks, ${hazardsEncountered.toLocaleString()} hazards across ${obstacleKindsSeen.size} types; min gap ${minimumGap.toFixed(2)} m vs ${MIN_HAZARD_SPACING.toFixed(2)} m required (${HAZARD_SPACING_METRES} m scheduled); reserved corridor ${(SAFE_HALF_WIDTH * 2).toFixed(1)} m at ${MAX_SPEED_WITH_BURST.toFixed(2)} m/s.`
 );

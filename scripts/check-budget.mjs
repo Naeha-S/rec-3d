@@ -139,7 +139,7 @@ for (const pr of campus.props ?? []) {
 const boundaryWallTris = 26 * 8 + 420; // wall + elevated basketball deck/hoops + side court fence
 
 // Worst-case live procedural window: 25 pooled 40 m cells, 4 low-poly trees,
-// one hazard and one reward per cell. All objects are instanced by type.
+// up to two hazards and one reward per cell. Crates share the bench mesh pool.
 const geometryTris = (geometry) => {
   const count = geometry.index ? geometry.index.count : geometry.attributes.position.count;
   geometry.dispose();
@@ -156,13 +156,15 @@ const maxStreamObstacleTris = Math.max(
   geometryTris(new THREE.BoxGeometry(0.18, 2.35, 2.42)),
   geometryTris(new THREE.CapsuleGeometry(0.34, 0.56, 3, 5)),
   geometryTris(new THREE.BoxGeometry(1.18, 0.9, 0.84)),
-  geometryTris(new THREE.CircleGeometry(1.25, 10))
+  geometryTris(new THREE.CircleGeometry(1.25, 10)),
+  geometryTris(new THREE.ConeGeometry(0.38, 0.9, 6))
 );
 const streamPickupTris = geometryTris(new THREE.TorusGeometry(0.38, 0.1, 5, 10));
+const MAX_STREAM_HAZARDS_PER_CELL = 2;
 const proceduralTris = Math.round(
-  STREAM_CELLS * (planeTris + roadTris * 2 + MAX_STREAM_TREES_PER_CELL * streamTreeTris + maxStreamObstacleTris + streamPickupTris)
+  STREAM_CELLS * (planeTris + roadTris * 2 + MAX_STREAM_TREES_PER_CELL * streamTreeTris + MAX_STREAM_HAZARDS_PER_CELL * maxStreamObstacleTris + streamPickupTris)
 );
-const proceduralDrawCalls = 4 + 6 + 1; // Ground, roads, tree trunk/crown, six hazard pools, reward pool
+const proceduralDrawCalls = 4 + 7 + 1; // Ground, roads, tree trunk/crown, seven hazard pools (crate reuses bench), reward pool
 
 const totalTris =
   Math.round(groundTris) +

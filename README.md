@@ -1,22 +1,22 @@
 # REC RUN + REC 3D — Rajalakshmi Engineering College (Thandalam)
 
-**REC RUN** is a free-roam endless runner set on the real Rajalakshmi Engineering College campus in Thandalam, Chennai (`13.0088° N, 80.0036° E`). It opens with a compact runner setup; the full interactive **REC 3D campus map** remains available from the header. Both experiences share the measured roads, building footprints, landscape, and terrain.
+**REC RUN** is a campus-path endless runner set on the real Rajalakshmi Engineering College campus in Thandalam, Chennai (`13.0088° N, 80.0036° E`). Runner movement stays on the surveyed road and walkway network, while the full interactive **REC 3D campus map** remains available from the header. Both experiences share the measured roads, building footprints, landscape, and terrain.
 
 Built with **Vite + React + TypeScript**, **Three.js / `@react-three/fiber` / `@react-three/drei`**, **Tailwind CSS**, and **`zod`**. Campus geometry is loaded from [`public/campus.json`](public/campus.json) and rendered procedurally—no external `.glb` downloads or API keys. The 3D experience uses midday lighting, terrain-aware elevation, instanced foliage, and a reduced-rendering mode (no real-time shadows or post-processing) to keep the runner responsive on phones.
 
 ### REC RUN — Campus Endless Runner
 
-Choose a gender presentation and year before starting. The year sets the player's ID tag: **brown for year 1, red for year 2, yellow for year 3, and green for year 4**. A stocky Student Care staffer in a pale periwinkle shirt, black trousers, and blue ID follows as the runner steers freely from the Main Gate across the surveyed roads, grass, courts, and quad. Once outside the campus terrain, pooled 40 m chunks extend the world with connected road strips, trees, and deterministic hazards.
+Choose a gender presentation and year before starting. The run opens just outside the REC entrance arch, with a compact score/coin HUD and Student Care pursuing from behind. The year sets the player's ID tag: **brown for year 1, red for year 2, yellow for year 3, and green for year 4**. The runner automatically traverses the connected surveyed campus paths; left/right moves between the **left, center, and right** path positions. At junctions, a side position can select the matching branch, keeping the full campus network—including Idea Factory and Ruby Hostel—reachable without grass shortcuts.
 
 | Action | Touch | Keyboard |
 | :--- | :--- | :--- |
-| Steer | Drag or swipe left / right | Hold `←` / `→` or `A` / `D` |
+| Change lane | Tap left/right buttons or swipe left/right | Tap `←` / `→` or `A` / `D` |
 | Jump | Tap or swipe up | `↑`, `W`, or `Space` |
 | Slide | Swipe down | `↓` or `S` |
 | Pause | Pause button | `Esc` or `P` |
 | Restart after a run | Run it back | `Space` or `Enter` |
 
-Barricades, benches, exam banners, crowds, carts, and puddles use consistent stumble / wall-slide collisions. A stable seed builds each chunk and reserves a **2.6 m safe corridor** at the max burst pace. Coins, **OD slips** (one close-call cover), **club events** (2× score), and **hackathons** (speed bursts) sit on riskier lines. The Student Care gap tightens as speed ramps to its cap; difficulty then plateaus for long runs. Best score and distance are saved locally when browser storage is available.
+Barricades, benches, exam banners, crowds, carts, puddles, traffic cones, and delivery crates keep the run varied; hazards arrive on a **26 m cadence** while retaining a 2.6 m safe corridor and a three-metre reaction buffer at max burst pace. Coins, **OD slips** (one close-call cover), **club events** (2× score), and **hackathons** (speed bursts) sit on riskier lines. Student Care closes the gap after stumbles as the pace ramps to its cap; difficulty then plateaus for long runs. Best score and distance are saved locally when browser storage is available.
 
 ### Standalone Blender Script (`rec_campus_blender.py`)
 Want to render high-resolution Cycles/EEVEE stills or flythroughs in Blender?
@@ -144,7 +144,7 @@ rec-3d/
 │   ├── data/load.ts              # Progress-tracked fetch + strict Zod validation + 404/schema fallback
 │   ├── logic/                    # elevation.ts, solar.ts, route.ts (A*), search.ts, tour.ts
 │   ├── scene/                    # Ground, Buildings, Windows, Foliage, Lamps, Paths, Sky, CampusScene
-│   ├── game/                     # Free-roam runner, streamed chunks, collisions, and campus characters
+│   ├── game/                     # Path-bound runner, streamed chunks, collisions, and campus characters
 │   ├── ui/                       # Search, Toolbar, TimeControls, Chips, Loader, About (3D map)
 │   ├── App.tsx                   # REC RUN onboarding, simulation, controls & game HUD
 │   ├── CampusMap.tsx             # Original interactive campus map experience

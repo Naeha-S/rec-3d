@@ -12,10 +12,12 @@ import { Lamps } from '../scene/Lamps';
 import { Paths } from '../scene/Paths';
 import { Sky } from '../scene/Sky';
 import { Windows } from '../scene/Windows';
+import { PostFX } from '../scene/PostFX';
 import { RunnerAvatar } from './RunnerAvatar';
 import {
   CHUNK_SIZE,
   STREAM_RADIUS,
+  OBSTACLE_KINDS,
   generateProceduralChunk,
   getDifficultyTier,
   isHazardActive,
@@ -37,7 +39,13 @@ interface GameWorldProps {
 
 const MAX_CELLS = (STREAM_RADIUS * 2 + 1) ** 2;
 const MAX_TREES = MAX_CELLS * 4;
-const OBSTACLE_KINDS: ObstacleKind[] = ['barrier', 'bench', 'banner', 'crowd', 'cart', 'puddle'];
+const MAX_OBSTACLES_PER_CELL = 2;
+const MAX_OBSTACLES = MAX_CELLS * MAX_OBSTACLES_PER_CELL;
+type ObstacleVisualKind = Exclude<ObstacleKind, 'crate'>;
+type ObstacleInstance = { x: number; y: number; z: number; scale?: number; color?: string };
+const OBSTACLE_VISUAL_KINDS: ObstacleVisualKind[] = OBSTACLE_KINDS.filter(
+  (kind): kind is ObstacleVisualKind => kind !== 'crate'
+);
 const PICKUP_COLORS: Record<PickupKind, string> = {
   coin: '#d3a43b',
   od: '#9b6137',
@@ -97,13 +105,14 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
   const roadRef = useRef<THREE.InstancedMesh>(null);
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const crownRef = useRef<THREE.InstancedMesh>(null);
-  const obstacleRefs = useRef<Record<ObstacleKind, THREE.InstancedMesh | null>>({
+  const obstacleRefs = useRef<Record<ObstacleVisualKind, THREE.InstancedMesh | null>>({
     barrier: null,
     bench: null,
     banner: null,
     crowd: null,
     cart: null,
     puddle: null,
+    cone: null,
   });
   const pickupRef = useRef<THREE.InstancedMesh>(null);
   const dirtyKey = useRef('');
@@ -126,9 +135,10 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
     const cart = new THREE.BoxGeometry(1.18, 0.9, 0.84);
     const puddle = new THREE.CircleGeometry(1.25, 10);
     puddle.rotateX(-Math.PI / 2);
+    const cone = new THREE.ConeGeometry(0.38, 0.9, 6);
     const pickup = new THREE.TorusGeometry(0.38, 0.1, 5, 10);
     pickup.rotateX(Math.PI / 2);
-    return { trunk, crown, road, ground, barrier, bench, banner, crowd, cart, puddle, pickup };
+    return { trunk, crown, road, ground, barrier, bench, banner, crowd, cart, puddle, cone, pickup };
   }, []);
   const obstacleY: Record<ObstacleKind, number> = {
     barrier: 0.38,
@@ -137,6 +147,8 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
     crowd: 0.64,
     cart: 0.46,
     puddle: 0.025,
+    cone: 0.46,
+    crate: 0.21,
   };
 
   useFrame(() => {
@@ -156,8 +168,8 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
     const roads: { x: number; y: number; z: number; rotationY: number }[] = [];
     const trunks: { x: number; y: number; z: number; scale: number }[] = [];
     const crowns: { x: number; y: number; z: number; scale: number }[] = [];
-    const obstacles: Record<ObstacleKind, { x: number; y: number; z: number }[]> = {
-      barrier: [], bench: [], banner: [], crowd: [], cart: [], puddle: [],
+    const obstacles: Record<ObstacleVisualKind, ObstacleInstance[]> = {
+      barrier: [], bench: [], banner: [], crowd: [], cart: [], puddle: [], cone: [],
     };
     const pickups: { x: number; y: number; z: number; kind: PickupKind }[] = [];
 
@@ -212,10 +224,13 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
             state.runDistance >= START_WARMUP_METRES &&
             Math.hypot(obstacle.x - state.startX, obstacle.z - state.startZ) < 35;
           if ((obstacle.unlockDistance > 0 || leavingWarmup) && forward < 27) continue;
-          obstacles[obstacle.kind].push({
+          const visualKind: ObstacleVisualKind = obstacle.kind === 'crate' ? 'bench' : obstacle.kind;
+          obstacles[visualKind].push({
             x: obstacle.x,
             y: sampleWorldHeight(campus, obstacle.x, obstacle.z) + obstacleY[obstacle.kind],
             z: obstacle.z,
+            scale: obstacle.kind === 'crate' ? 0.58 : 1,
+            color: visualKind === 'bench' ? (obstacle.kind === 'crate' ? '#c78a4b' : '#a86838') : undefined,
           });
         }
 
@@ -253,7 +268,7 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
     updateInstanced(trunkRef.current, trunks, dummy);
     updateInstanced(crownRef.current, crowns, dummy);
 
-    for (const kind of OBSTACLE_KINDS) {
+    for (const kind of OBSTACLE_VISUAL_KINDS) {
       const mesh = obstacleRefs.current[kind];
       if (!mesh) continue;
       const items = obstacles[kind];
@@ -261,11 +276,13 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
       items.forEach((entry, index) => {
         dummy.position.set(entry.x, entry.y, entry.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
+        dummy.scale.setScalar(entry.scale ?? 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(index, dummy.matrix);
+        if (entry.color) mesh.setColorAt(index, new THREE.Color(entry.color));
       });
       mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
 
@@ -299,23 +316,26 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
       <instancedMesh ref={crownRef} args={[geos.crown, undefined, MAX_TREES]} frustumCulled={false}>
         <meshStandardMaterial color="#4f8350" flatShading roughness={0.92} />
       </instancedMesh>
-      <instancedMesh ref={(mesh) => { obstacleRefs.current.barrier = mesh; }} args={[geos.barrier, undefined, MAX_CELLS]} frustumCulled={false}>
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.barrier = mesh; }} args={[geos.barrier, undefined, MAX_OBSTACLES]} frustumCulled={false}>
         <meshStandardMaterial color="#d04737" roughness={0.86} />
       </instancedMesh>
-      <instancedMesh ref={(mesh) => { obstacleRefs.current.bench = mesh; }} args={[geos.bench, undefined, MAX_CELLS]} frustumCulled={false}>
-        <meshStandardMaterial color="#a86838" roughness={0.88} />
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.bench = mesh; }} args={[geos.bench, undefined, MAX_OBSTACLES]} frustumCulled={false}>
+        <meshStandardMaterial color="#ffffff" roughness={0.88} />
       </instancedMesh>
-      <instancedMesh ref={(mesh) => { obstacleRefs.current.banner = mesh; }} args={[geos.banner, undefined, MAX_CELLS]} frustumCulled={false}>
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.banner = mesh; }} args={[geos.banner, undefined, MAX_OBSTACLES]} frustumCulled={false}>
         <meshBasicMaterial map={bannerTexture} side={THREE.DoubleSide} />
       </instancedMesh>
-      <instancedMesh ref={(mesh) => { obstacleRefs.current.crowd = mesh; }} args={[geos.crowd, undefined, MAX_CELLS]} frustumCulled={false}>
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.crowd = mesh; }} args={[geos.crowd, undefined, MAX_OBSTACLES]} frustumCulled={false}>
         <meshStandardMaterial color="#6c4b80" roughness={0.91} />
       </instancedMesh>
-      <instancedMesh ref={(mesh) => { obstacleRefs.current.cart = mesh; }} args={[geos.cart, undefined, MAX_CELLS]} frustumCulled={false}>
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.cart = mesh; }} args={[geos.cart, undefined, MAX_OBSTACLES]} frustumCulled={false}>
         <meshStandardMaterial color="#73685a" roughness={0.9} />
       </instancedMesh>
-      <instancedMesh ref={(mesh) => { obstacleRefs.current.puddle = mesh; }} args={[geos.puddle, undefined, MAX_CELLS]} frustumCulled={false}>
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.puddle = mesh; }} args={[geos.puddle, undefined, MAX_OBSTACLES]} frustumCulled={false}>
         <meshStandardMaterial color="#63a5b6" transparent opacity={0.82} roughness={0.28} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh ref={(mesh) => { obstacleRefs.current.cone = mesh; }} args={[geos.cone, undefined, MAX_OBSTACLES]} frustumCulled={false}>
+        <meshStandardMaterial color="#ec743c" roughness={0.88} />
       </instancedMesh>
       <instancedMesh ref={pickupRef} args={[geos.pickup, undefined, MAX_CELLS]} frustumCulled={false}>
         <meshStandardMaterial color="#ffffff" vertexColors metalness={0.12} roughness={0.46} emissive="#6d4b16" emissiveIntensity={0.13} />
@@ -350,11 +370,11 @@ function FollowCamera({
       y + 1.15,
       state.positionZ + fz * 8
     );
-    const baseBack = 11.5;
+    const baseBack = 12.5;
     const cameraOptions = [
-      { back: baseBack, height: 7.4 },
-      { back: 8.2, height: 9.2 },
-      { back: 6.5, height: 11.2 },
+      { back: baseBack, height: 5.3 },
+      { back: 10.5, height: 6.8 },
+      { back: 8.5, height: 8.2 },
     ];
     let foundClear = false;
     for (const option of cameraOptions) {
@@ -462,6 +482,7 @@ function GameWorldComponent({ campus, lighting, runtime, phase, profile, collisi
       <ProceduralWorld campus={campus} runtime={runtime} />
       <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} />
       <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} chaser />
+      {!lowQuality && <PostFX effectiveQuality="medium" nightFactor={lighting.nightFactor} />}
       <FollowCamera campus={campus} runtime={runtime} collisionField={collisionField} />
     </Canvas>
   );

@@ -1837,3 +1837,2032 @@ input[type="range"].arch-slider::-moz-range-thumb {
   .modal-secondary-actions button { min-height: 44px; padding: 0 6px; font-size: 7px; }
 }
 .runner-app:not(.is-running) .intro-controls { display: none; }
+
+/* REC RUN arcade landing — sticker collage over original campus-runner key art. */
+.runner-app.is-intro {
+  --run-ink: #28143f;
+  --run-paper: #fff0d2;
+  --run-paper-bright: #fff9ec;
+  --run-line: rgba(54, 25, 82, 0.24);
+  --run-muted: #765f78;
+  --run-plum: #4a1c73;
+  --run-red: #eb6042;
+  --run-gold: #ffc832;
+  background: #361750;
+}
+
+.runner-app.is-intro .scene-tone {
+  background: linear-gradient(180deg, rgba(35, 17, 58, 0.12) 0%, transparent 28%, transparent 60%, rgba(48, 19, 73, 0.3) 100%);
+}
+
+.runner-header.is-intro {
+  min-height: 82px;
+  padding: 16px 22px;
+  gap: 12px;
+}
+
+.runner-header.is-intro .brand-lockup {
+  gap: 10px;
+  padding: 7px 13px 7px 7px;
+  border: 2px solid #32154d;
+  border-radius: 15px 10px 16px 9px;
+  background: #fff4dc;
+  box-shadow: 0 4px 0 #32154d, 0 8px 18px rgba(29, 14, 46, 0.2);
+  transform: rotate(-2deg);
+}
+
+.runner-header.is-intro .brand-monogram {
+  width: 42px;
+  height: 42px;
+  border: 2px solid #fff0c5;
+  border-radius: 10px;
+  background: #4a1c73;
+  color: #ffd54b;
+  font-size: 30px;
+  box-shadow: 0 2px 0 #2e1249;
+}
+
+.runner-header.is-intro .brand-name-block strong {
+  color: #35194e;
+  font-size: 15px;
+  letter-spacing: 0.07em;
+}
+
+.runner-header.is-intro .brand-name-block small {
+  color: #59435f;
+  font-size: 7px;
+  letter-spacing: 0.07em;
+}
+
+.runner-header.is-intro .header-location {
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 218, 111, 0.72);
+  border-radius: 999px;
+  background: rgba(45, 24, 70, 0.9);
+  color: #fff5df;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 3px 0 rgba(31, 15, 48, 0.6);
+}
+
+.runner-header.is-intro .header-location svg {
+  color: #ffd449;
+}
+
+.runner-header.is-intro .location-dot {
+  width: 8px;
+  height: 8px;
+  background: #ff7050;
+  box-shadow: 0 0 0 3px rgba(255, 112, 80, 0.2);
+}
+
+.runner-header.is-intro .header-action {
+  min-height: 40px;
+  border: 2px solid #35164f;
+  border-radius: 13px 9px 14px 8px;
+  background: #ffce38;
+  color: #32164c;
+  box-shadow: 0 4px 0 #35164f;
+  transform: rotate(2deg);
+}
+
+.landing-hero {
+  position: absolute;
+  z-index: 4;
+  top: clamp(102px, 14vh, 154px);
+  right: clamp(24px, 6vw, 82px);
+  width: min(43vw, 430px);
+  pointer-events: none;
+  transform: rotate(1deg);
+}
+
+.landing-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 7px 8px;
+  color: #fff6e1;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: clamp(8px, 1vw, 11px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 4px rgba(35, 15, 56, 0.75);
+}
+
+.landing-hero-kicker i {
+  width: 8px;
+  height: 8px;
+  border: 2px solid #fff6de;
+  border-radius: 50%;
+  background: #ff674b;
+  box-shadow: 0 0 0 3px rgba(255, 208, 57, 0.7);
+}
+
+.landing-wordmark {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+  color: #fff7e6;
+  font-family: "Arial Black", Impact, "Trebuchet MS", sans-serif;
+  font-size: clamp(72px, 9.2vw, 128px);
+  font-weight: 1000;
+  letter-spacing: -0.09em;
+  line-height: 0.72;
+  -webkit-text-stroke: 2px #35144e;
+  paint-order: stroke fill;
+  text-shadow: 3px 5px 0 #371654, 6px 9px 0 rgba(37, 15, 57, 0.5), 0 13px 22px rgba(30, 14, 47, 0.28);
+}
+
+.landing-wordmark span {
+  display: block;
+  transform: rotate(-4deg);
+}
+
+.landing-wordmark em {
+  display: block;
+  margin: 6px 0 0 20px;
+  color: #ffca32;
+  font-style: normal;
+  transform: rotate(-2deg);
+}
+
+.landing-slogan {
+  display: inline-block;
+  margin: 15px 0 0 6px;
+  padding: 8px 12px 9px;
+  border: 2px solid #35164f;
+  border-radius: 13px 8px 14px 7px;
+  background: rgba(255, 244, 222, 0.94);
+  color: #35164f;
+  font-size: clamp(10px, 1.15vw, 14px);
+  font-style: italic;
+  line-height: 1.25;
+  box-shadow: 0 4px 0 #35164f, 0 8px 17px rgba(35, 14, 56, 0.21);
+  transform: rotate(-2deg);
+}
+
+.landing-slogan strong {
+  color: #e95e41;
+  font-weight: 950;
+  letter-spacing: 0.045em;
+}
+
+.landing-route-sticker {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 5px;
+  margin: 10px 0 0 25px;
+  padding: 6px 10px;
+  border: 1px solid #ffd44c;
+  border-radius: 999px 999px 999px 5px;
+  background: #431b6b;
+  color: #fff1ce;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  box-shadow: 0 3px 0 rgba(39, 15, 60, 0.8);
+  transform: rotate(2deg);
+}
+
+.landing-route-sticker svg { color: #ffd54a; }
+
+.runner-app.is-intro .setup-panel {
+  top: auto;
+  right: auto;
+  bottom: 24px;
+  left: 28px;
+  width: min(468px, calc(100vw - 56px));
+  max-height: min(67dvh, 510px);
+  padding: 16px 18px 13px;
+  overflow: auto;
+  border: 2px solid #35164f;
+  border-top: 5px solid #ffca36;
+  border-radius: 21px 17px 24px 16px;
+  background: linear-gradient(145deg, rgba(255, 249, 235, 0.98), rgba(255, 237, 207, 0.97));
+  box-shadow: 0 6px 0 #35164f, 0 18px 40px rgba(31, 14, 49, 0.3);
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+  transform: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 28, 115, 0.32) transparent;
+}
+
+.setup-panel-bar {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.setup-panel-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.setup-panel-number {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 2px solid #381956;
+  border-radius: 11px 7px 11px 7px;
+  background: #ffcc38;
+  color: #35164f;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 16px;
+  font-weight: 950;
+  box-shadow: 0 2px 0 #381956;
+  transform: rotate(-5deg);
+}
+
+.setup-panel-label > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.setup-panel-label strong {
+  color: #35164f;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 13px;
+  font-weight: 950;
+  letter-spacing: 0.07em;
+}
+
+.setup-panel-label small {
+  color: #79647b;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.runner-app.is-intro .setup-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid rgba(74, 28, 115, 0.27);
+  border-radius: 999px;
+  background: #f8e8cd;
+  color: #745b7b;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.setup-step b { color: #e95e41; }
+.setup-step i { width: 20px; height: 2px; background: #e3cda8; }
+
+.runner-app.is-intro .choice-fieldset {
+  margin-top: 8px;
+}
+
+.runner-app.is-intro .choice-fieldset legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: #34164f;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.045em;
+}
+
+.fieldset-step {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 6px 4px 6px 4px;
+  background: #4a1c73;
+  color: #ffe0a0;
+  font-size: 8px;
+  box-shadow: 0 2px 0 rgba(45, 17, 69, 0.24);
+}
+
+.runner-app.is-intro .gender-options { gap: 7px; }
+
+.runner-app.is-intro .gender-option {
+  display: flex;
+  min-height: 49px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border: 2px solid rgba(57, 27, 80, 0.2);
+  border-radius: 14px 10px 14px 9px;
+  background: #fff9eb;
+  color: #39234a;
+  font-size: 10px;
+  font-weight: 850;
+  box-shadow: 0 3px 0 rgba(70, 36, 87, 0.14);
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.runner-app.is-intro .gender-option:hover {
+  border-color: #704298;
+  background: #fffdf7;
+  transform: translateY(-2px);
+}
+
+.runner-app.is-intro .gender-option.is-selected {
+  border-color: #ffd03f;
+  background: linear-gradient(145deg, #662793, #411c68);
+  color: #fff4de;
+  box-shadow: 0 3px 0 #34174f, 0 0 0 3px rgba(255, 208, 63, 0.54), 0 8px 14px rgba(64, 27, 95, 0.22);
+  transform: translateY(-2px);
+}
+
+.gender-icon { flex: 0 0 auto; }
+
+.runner-app.is-intro .year-fieldset { margin-top: 9px; }
+.runner-app.is-intro .year-options { gap: 7px; }
+
+.runner-app.is-intro .year-option {
+  min-height: 54px;
+  padding: 6px 8px;
+  border: 2px solid rgba(57, 27, 80, 0.19);
+  border-radius: 13px 9px 13px 9px;
+  background: #fff9eb;
+  box-shadow: 0 3px 0 rgba(70, 36, 87, 0.12);
+}
+
+.runner-app.is-intro .year-option.is-selected {
+  border-color: #f3b92e;
+  background: #fff2c9;
+  box-shadow: inset 0 0 0 1px #f3b92e, 0 3px 0 #4a1c73;
+  transform: translateY(-1px);
+}
+
+.runner-app.is-intro .year-number {
+  color: #806c82;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 8px;
+}
+
+.runner-app.is-intro .year-name {
+  color: #342140;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.runner-app.is-intro .year-tag {
+  color: #6c5c72;
+  font-size: 7px;
+  font-weight: 750;
+}
+
+.runner-app.is-intro .year-tag i {
+  border: 1px solid rgba(42, 24, 54, 0.24);
+}
+
+.runner-app.is-intro .year-note {
+  min-height: 13px;
+  margin-top: 5px;
+  color: #8b768d;
+  font-size: 8px;
+  font-style: italic;
+}
+
+.runner-app.is-intro .year-note strong {
+  color: #4a1c73;
+  font-size: 8px;
+}
+
+.runner-app.is-intro .booster-brief {
+  margin-top: 7px;
+  padding: 7px 9px 8px;
+  border: 1px dashed rgba(74, 28, 115, 0.27);
+  border-radius: 13px 10px 13px 9px;
+  background: rgba(250, 232, 203, 0.62);
+}
+
+.runner-app.is-intro .booster-brief-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: #4a1c73;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.runner-app.is-intro .booster-brief-title small {
+  color: #9b7950;
+  font-family: inherit;
+  font-size: 6px;
+  letter-spacing: 0.12em;
+}
+
+.runner-app.is-intro .booster-brief-items {
+  gap: 6px;
+}
+
+.runner-app.is-intro .booster-brief-items > .booster-option {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid rgba(68, 32, 91, 0.1);
+  border-radius: 10px 8px 10px 7px;
+  background: rgba(255, 250, 238, 0.78);
+  color: #3e2a4b;
+  font-size: 8px;
+  box-shadow: 0 2px 0 rgba(71, 39, 83, 0.1);
+}
+
+.runner-app.is-intro .booster-option > i {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px 6px 8px 5px;
+  background: #ffe08a;
+  color: #5c3473;
+}
+
+.runner-app.is-intro .booster-option-club > i { background: #f7cad2; color: #b63655; }
+.runner-app.is-intro .booster-option-hack > i { background: #ffe9a9; color: #c47814; }
+
+.runner-app.is-intro .booster-option > span {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.runner-app.is-intro .booster-option strong {
+  overflow: hidden;
+  color: #382246;
+  font-size: 8px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-app.is-intro .booster-option small {
+  color: #8b7c89;
+  font-size: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.runner-app.is-intro .controls-toggle {
+  display: flex;
+  min-height: 30px;
+  gap: 8px;
+  margin-top: 4px;
+  color: #3c264d;
+  font-family: inherit;
+  font-size: 9px;
+  letter-spacing: 0;
+}
+
+.runner-app.is-intro .controls-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.runner-app.is-intro .toggle-check {
+  position: relative;
+  display: block;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  border: 2px solid #4a1c73;
+  border-radius: 5px;
+  background: #fffaf0;
+  box-shadow: 0 2px 0 rgba(55, 24, 78, 0.15);
+}
+
+.runner-app.is-intro .controls-toggle input:checked + .toggle-check {
+  border-color: #4a1c73;
+  background: #4a1c73;
+}
+
+.runner-app.is-intro .controls-toggle input:checked + .toggle-check::after {
+  position: absolute;
+  top: -2px;
+  left: 2px;
+  content: "✓";
+  color: #ffd34b;
+  font-size: 15px;
+  font-weight: 950;
+}
+
+.runner-app.is-intro .controls-toggle input:focus-visible + .toggle-check {
+  outline: 3px solid #ffca36;
+  outline-offset: 2px;
+}
+
+.runner-app.is-intro .controls-toggle-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+}
+
+.runner-app.is-intro .controls-toggle-copy strong {
+  color: #432759;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.runner-app.is-intro .controls-toggle-copy small {
+  margin-left: auto;
+  color: #947f91;
+  font-size: 7px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.runner-app.is-intro .landing-start-button {
+  display: flex;
+  width: calc(100% - 8px);
+  min-height: 48px;
+  justify-content: center;
+  gap: 12px;
+  margin: 8px auto 0;
+  border: 3px solid #35164f;
+  border-radius: 15px 7px 16px 8px;
+  background: linear-gradient(105deg, #ffdc4e 0%, #ffbd24 58%, #ffa821 100%);
+  color: #34164f;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 13px;
+  font-weight: 950;
+  letter-spacing: 0.06em;
+  box-shadow: 0 5px 0 #35164f, 0 8px 0 #e45b38, 0 12px 18px rgba(58, 25, 82, 0.19);
+  text-shadow: 0 1px rgba(255, 248, 224, 0.55);
+  transform: rotate(-1deg);
+}
+
+.runner-app.is-intro .landing-start-button:hover:not(:disabled) {
+  border-color: #2d104a;
+  background: linear-gradient(105deg, #ffe66b, #ffc42e 60%, #ffb027);
+  box-shadow: 0 6px 0 #35164f, 0 9px 0 #e45b38, 0 14px 20px rgba(58, 25, 82, 0.23);
+  transform: rotate(-1deg) translateY(-2px);
+}
+
+.runner-app.is-intro .landing-start-button:disabled {
+  border-color: #54316b;
+  background: linear-gradient(105deg, #f5d56a, #efb94c 60%, #efa33d);
+  color: #442858;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.runner-app.is-intro .landing-start-button svg { color: #4a1c73; }
+
+.runner-app.is-intro .setup-footnote {
+  justify-content: center;
+  gap: 7px;
+  margin-top: 8px;
+  color: #886f87;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.runner-app.is-intro .setup-footnote i {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #ea6848;
+}
+
+.runner-app.is-intro .runner-footer { display: none; }
+
+@media (min-width: 761px) {
+  .runner-app.is-intro .setup-panel {
+    width: min(466px, calc(50vw - 48px));
+  }
+}
+
+@media (max-width: 760px) {
+  .runner-header.is-intro {
+    min-height: 62px;
+    gap: 6px;
+    padding: 9px 10px;
+  }
+
+  .runner-header.is-intro .brand-lockup {
+    gap: 6px;
+    padding: 4px 7px 4px 4px;
+    border-width: 1.5px;
+    border-radius: 12px 8px 12px 7px;
+    box-shadow: 0 3px 0 #32154d, 0 6px 12px rgba(29, 14, 46, 0.2);
+  }
+
+  .runner-header.is-intro .brand-monogram {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    font-size: 25px;
+  }
+
+  .runner-header.is-intro .brand-name-block { gap: 2px; }
+  .runner-header.is-intro .brand-name-block strong { font-size: 11px; }
+  .runner-header.is-intro .brand-name-block small { font-size: 5px; letter-spacing: 0.04em; }
+
+  .runner-header.is-intro .header-location {
+    max-width: 136px;
+    gap: 5px;
+    margin-left: auto;
+    padding: 7px 8px;
+    font-size: 6.5px;
+    letter-spacing: 0.015em;
+  }
+
+  .runner-header.is-intro .header-location svg { width: 11px; height: 11px; }
+  .runner-header.is-intro .location-dot { width: 6px; height: 6px; }
+
+  .runner-header.is-intro .header-action.map-action {
+    width: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 10px 7px 10px 7px;
+  }
+
+  .runner-header.is-intro .header-action.map-action span { display: none; }
+
+
+  .landing-hero {
+    top: clamp(91px, 12vh, 116px);
+    right: 13px;
+    width: 56%;
+    transform: rotate(1deg);
+  }
+
+  .landing-hero-kicker {
+    gap: 5px;
+    margin: 0 0 6px 4px;
+    font-size: 7px;
+    letter-spacing: 0.095em;
+  }
+
+  .landing-hero-kicker i { width: 6px; height: 6px; }
+
+  .landing-wordmark {
+    font-size: clamp(55px, 14.6vw, 73px);
+    -webkit-text-stroke-width: 1.5px;
+    text-shadow: 2px 4px 0 #371654, 4px 7px 0 rgba(37, 15, 57, 0.46), 0 10px 17px rgba(30, 14, 47, 0.24);
+  }
+
+  .landing-wordmark em { margin: 5px 0 0 13px; }
+
+  .landing-slogan {
+    margin: 11px 0 0 2px;
+    padding: 6px 8px;
+    border-width: 1.5px;
+    border-radius: 10px 6px 11px 6px;
+    font-size: 8px;
+    box-shadow: 0 3px 0 #35164f, 0 6px 12px rgba(35, 14, 56, 0.18);
+  }
+
+  .landing-route-sticker {
+    gap: 4px;
+    margin: 7px 0 0 13px;
+    padding: 5px 7px;
+    font-size: 6px;
+  }
+
+  .runner-app.is-intro .setup-panel {
+    right: 10px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 10px;
+    width: auto;
+    max-height: min(58dvh, 500px);
+    padding: 12px 14px 10px;
+    border-width: 1.5px;
+    border-top-width: 4px;
+    border-radius: 19px 15px 22px 14px;
+    box-shadow: 0 4px 0 #35164f, 0 12px 28px rgba(31, 14, 49, 0.28);
+    transform: none;
+  }
+
+  .setup-panel-bar { min-height: 31px; margin-bottom: 2px; }
+  .setup-panel-number { width: 29px; height: 29px; border-radius: 9px 6px 9px 6px; font-size: 14px; }
+  .setup-panel-label { gap: 7px; }
+  .setup-panel-label strong { font-size: 11px; }
+  .setup-panel-label small { font-size: 6px; }
+  .runner-app.is-intro .setup-step { gap: 4px; padding: 5px 7px; font-size: 8px; }
+  .setup-step i { width: 14px; }
+  .runner-app.is-intro .choice-fieldset { margin-top: 6px; }
+  .runner-app.is-intro .choice-fieldset legend { gap: 5px; margin-bottom: 5px; font-size: 9px; }
+  .fieldset-step { width: 16px; height: 16px; border-radius: 5px 3px 5px 3px; font-size: 7px; }
+  .runner-app.is-intro .gender-options { gap: 5px; }
+  .runner-app.is-intro .gender-option {
+    min-height: 43px;
+    gap: 5px;
+    padding: 4px 5px;
+    border-radius: 11px 8px 11px 7px;
+    font-size: 8px;
+  }
+  .gender-icon { width: 16px; height: 16px; }
+  .runner-app.is-intro .year-fieldset { margin-top: 7px; }
+  .runner-app.is-intro .year-options { gap: 5px; }
+  .runner-app.is-intro .year-option {
+    min-height: 47px;
+    padding: 5px 6px;
+    border-radius: 10px 7px 10px 7px;
+  }
+  .runner-app.is-intro .year-number { font-size: 7px; }
+  .runner-app.is-intro .year-name { font-size: 8px; }
+  .runner-app.is-intro .year-tag { font-size: 6px; }
+  .runner-app.is-intro .year-tag i { width: 7px; height: 7px; }
+  .runner-app.is-intro .year-note { min-height: 12px; margin-top: 3px; font-size: 7px; }
+  .runner-app.is-intro .year-note strong { font-size: 7px; }
+  .runner-app.is-intro .booster-brief { margin-top: 5px; padding: 6px 7px; border-radius: 10px 8px 10px 7px; }
+  .runner-app.is-intro .booster-brief-title { margin-bottom: 4px; font-size: 7px; }
+  .runner-app.is-intro .booster-brief-title small { font-size: 5px; }
+  .runner-app.is-intro .booster-brief-items { gap: 4px; }
+  .runner-app.is-intro .booster-brief-items > .booster-option { gap: 4px; padding: 4px; border-radius: 8px 6px 8px 5px; }
+  .runner-app.is-intro .booster-option > i { width: 20px; height: 20px; border-radius: 6px; }
+  .runner-app.is-intro .booster-option > i svg { width: 14px; height: 14px; }
+  .runner-app.is-intro .booster-option strong { font-size: 7px; }
+  .runner-app.is-intro .booster-option small { font-size: 5px; }
+  .runner-app.is-intro .controls-toggle { min-height: 26px; margin-top: 2px; font-size: 8px; }
+  .runner-app.is-intro .toggle-check { width: 17px; height: 17px; border-radius: 4px; }
+  .runner-app.is-intro .controls-toggle-copy { gap: 5px; }
+  .runner-app.is-intro .controls-toggle-copy strong { font-size: 8px; }
+  .runner-app.is-intro .controls-toggle-copy small { font-size: 6px; }
+  .runner-app.is-intro .landing-start-button { min-height: 43px; margin-top: 5px; border-radius: 12px 6px 13px 6px; font-size: 10px; }
+  .runner-app.is-intro .setup-footnote { gap: 5px; margin-top: 7px; font-size: 6px; }
+}
+
+@media (max-width: 390px) {
+  .runner-header.is-intro .header-location { max-width: 117px; padding: 7px 6px; font-size: 6px; }
+  .runner-header.is-intro .brand-name-block small { display: none; }
+  .landing-hero { right: 9px; width: 57%; }
+  .landing-wordmark { font-size: clamp(51px, 14vw, 61px); }
+  .landing-slogan { font-size: 7px; }
+  .runner-app.is-intro .setup-panel { padding-right: 12px; padding-left: 12px; }
+  .runner-app.is-intro .gender-options { gap: 4px; }
+  .runner-app.is-intro .gender-option { gap: 3px; padding: 3px 4px; font-size: 7.5px; }
+  .gender-icon { width: 14px; height: 14px; }
+  .runner-app.is-intro .year-options { gap: 4px; }
+  .runner-app.is-intro .year-option { padding: 4px; }
+  .runner-app.is-intro .booster-option > i { width: 18px; height: 18px; }
+  .runner-app.is-intro .booster-option > i svg { width: 12px; height: 12px; }
+  .runner-app.is-intro .booster-brief-items > .booster-option { gap: 3px; padding: 3px; }
+}
+
+@media (max-height: 730px) and (max-width: 760px) {
+  .landing-hero { top: 75px; }
+  .landing-hero-kicker { display: none; }
+  .landing-wordmark { font-size: clamp(43px, 11vw, 58px); }
+  .landing-slogan { margin-top: 8px; }
+  .landing-route-sticker { margin-top: 5px; }
+  .runner-app.is-intro .setup-panel { max-height: min(62dvh, 420px); padding-top: 9px; padding-bottom: 8px; }
+  .runner-app.is-intro .setup-panel-bar { min-height: 27px; }
+  .runner-app.is-intro .gender-option { min-height: 38px; }
+  .runner-app.is-intro .year-option { min-height: 41px; }
+  .runner-app.is-intro .booster-brief { padding-top: 4px; padding-bottom: 4px; }
+  .runner-app.is-intro .setup-footnote { margin-top: 5px; }
+}
+
+/* In-run HUD: varsity arcade stickers over the live 3D campus. */
+.runner-app.is-running {
+  --run-ink: #2d1746;
+  --run-plum: #4a1d72;
+  --run-gold: #ffd044;
+  --run-paper: #fff2d7;
+  color: var(--run-ink);
+}
+
+.runner-app.is-running .runner-header {
+  min-height: 76px;
+  align-items: center;
+  padding: 13px 24px;
+  gap: 14px;
+}
+
+.runner-header.is-playing .brand-lockup {
+  gap: 9px;
+  padding: 6px 11px 6px 6px;
+  border: 2px solid #32154d;
+  border-radius: 14px 9px 14px 8px;
+  background: rgba(255, 247, 229, 0.96);
+  box-shadow: 0 4px 0 #32154d, 0 7px 16px rgba(30, 13, 47, 0.24);
+  transform: rotate(-1.5deg);
+}
+
+.runner-header.is-playing .brand-monogram {
+  width: 39px;
+  height: 39px;
+  border: 2px solid #fff0c5;
+  border-radius: 9px;
+  background: #4a1c73;
+  color: #ffd44b;
+  font-size: 28px;
+  box-shadow: 0 2px 0 #2e1249;
+}
+
+.runner-header.is-playing .brand-name-block strong {
+  color: #35194e;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.07em;
+}
+
+.runner-header.is-playing .brand-name-block small {
+  color: #59435f;
+  font-size: 7px;
+  letter-spacing: 0.055em;
+}
+
+.runner-header.is-playing .header-location {
+  gap: 7px;
+  margin: 0 auto 0 0;
+  padding: 8px 12px;
+  border: 2px solid #49216d;
+  border-radius: 999px;
+  background: rgba(52, 28, 78, 0.94);
+  color: #fff3d9;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.045em;
+  box-shadow: 0 4px 0 rgba(39, 17, 61, 0.65);
+}
+
+.runner-header.is-playing .header-location svg { color: #ffcf3e; }
+.runner-header.is-playing .location-dot { background: #ff694c; box-shadow: 0 0 0 3px rgba(255, 105, 76, 0.2); }
+
+.runner-app.is-running .pause-action {
+  min-width: 116px;
+  min-height: 43px;
+  padding: 0 17px;
+  border: 2px solid #32154d;
+  border-radius: 14px 9px 14px 8px;
+  background: #fff0d2;
+  color: #391955;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  box-shadow: 0 4px 0 #32154d, 0 7px 14px rgba(30, 13, 47, 0.22);
+  transform: rotate(1.2deg);
+}
+
+.runner-app.is-running .pause-action:hover {
+  border-color: #32154d;
+  background: #ffcf39;
+  color: #32154d;
+}
+
+.runner-app.is-running .live-hud {
+  position: absolute;
+  z-index: 7;
+  top: 83px;
+  right: 24px;
+  left: 24px;
+  display: grid;
+  grid-template-columns: 1fr 0.95fr 1.55fr 1.15fr;
+  min-height: 72px;
+  align-items: stretch;
+  margin: 0;
+  padding: 4px 8px;
+  border: 2px solid #3b1959;
+  border-top: 4px solid #ffc832;
+  border-radius: 18px 13px 19px 12px;
+  background: linear-gradient(110deg, rgba(255, 248, 230, 0.98), rgba(255, 238, 207, 0.97));
+  box-shadow: 0 5px 0 #3b1959, 0 10px 22px rgba(32, 16, 48, 0.2);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+
+.runner-app.is-running .live-stat {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px;
+  border-right: 1px solid rgba(68, 35, 92, 0.28);
+}
+
+.runner-app.is-running .live-stat-score,
+.runner-app.is-running .live-stat-distance,
+.runner-app.is-running .live-stat-zone {
+  min-width: 0;
+}
+
+.runner-app.is-running .hud-metric-icon {
+  flex: 0 0 auto;
+  color: #54227b;
+  stroke-width: 2.6;
+}
+
+.runner-app.is-running .live-stat-score .hud-metric-icon { color: #d79218; fill: rgba(255, 199, 51, 0.24); }
+.runner-app.is-running .live-stat-distance .hud-metric-icon { color: #552276; fill: rgba(88, 41, 121, 0.1); }
+.runner-app.is-running .live-stat-zone .hud-metric-icon { color: #4a1c73; }
+
+.runner-app.is-running .hud-stat-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.runner-app.is-running .hud-stat-copy > span {
+  color: #5e446d;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+.runner-app.is-running .hud-stat-copy strong {
+  overflow: hidden;
+  color: #32174d;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 23px;
+  font-weight: 950;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-app.is-running .live-stat-distance .hud-stat-copy strong { font-size: 21px; }
+.runner-app.is-running .live-stat-zone .hud-stat-copy strong { font-size: 11px; letter-spacing: 0.015em; }
+.runner-app.is-running .live-stat-zone { border-right: 1px solid rgba(68, 35, 92, 0.28); }
+
+.runner-app.is-running .care-meter {
+  display: flex;
+  width: auto;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 10px 7px 13px;
+}
+
+.runner-app.is-running .care-meter-heading {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 5px;
+  color: #56356f;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.runner-app.is-running .care-meter-heading svg { color: #4a1c73; stroke-width: 2.7; }
+.runner-app.is-running .care-meter-heading b { color: #4a1c73; font-size: 12px; font-weight: 950; }
+
+.runner-app.is-running .care-meter-track {
+  height: 11px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 2px solid #44205f;
+  border-radius: 999px;
+  background: #dfd0e7;
+  box-shadow: inset 0 1px 3px rgba(40, 18, 58, 0.18);
+}
+
+.runner-app.is-running .care-meter-track i {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7b37ad, #4a1c73 72%, #f1b82d);
+  box-shadow: 0 0 7px rgba(103, 45, 144, 0.45);
+}
+
+.runner-app.is-running .boost-status {
+  top: 173px;
+  right: 24px;
+  left: 24px;
+  display: flex;
+  gap: 8px;
+}
+
+.runner-app.is-running .boost-chip {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 2px solid #32154d;
+  border-radius: 999px 999px 999px 8px;
+  background: #4b1d73;
+  color: #fff1d8;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 4px 0 #32154d, 0 7px 13px rgba(32, 15, 51, 0.22);
+}
+
+.runner-app.is-running .boost-chip i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff0ce;
+  background: #ffca36;
+  box-shadow: 0 0 0 2px rgba(255, 202, 54, 0.24);
+}
+
+.runner-app.is-running .boost-chip.is-od { background: #4b1d73; }
+.runner-app.is-running .boost-chip.is-club { background: #a6335a; }
+.runner-app.is-running .boost-chip.is-hack { background: #b66519; }
+
+.runner-app.is-running .event-toast {
+  top: 226px;
+  display: flex;
+  min-height: 57px;
+  align-items: center;
+  gap: 11px;
+  width: max-content;
+  max-width: min(680px, calc(100vw - 36px));
+  box-sizing: border-box;
+  padding: 10px 18px;
+  border: 2px solid #35164f;
+  border-left: 2px solid #35164f;
+  border-radius: 18px 12px 19px 11px;
+  background: rgba(255, 246, 222, 0.97);
+  color: #391955;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  box-shadow: 0 5px 0 #35164f, 0 10px 22px rgba(34, 15, 52, 0.24);
+}
+
+.runner-app.is-running .event-toast.is-hit { border-left: 2px solid #35164f; }
+
+.event-toast-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 2px solid #4a1c73;
+  border-radius: 50%;
+  background: #ffd044;
+  color: #4a1c73;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 20px;
+  font-weight: 1000;
+  box-shadow: 0 2px 0 #35164f;
+}
+
+.event-toast-spark {
+  flex: 0 0 auto;
+  color: #f2af22;
+  font-size: 22px;
+  text-shadow: 1px 2px 0 #4a1c73;
+}
+
+.runner-app.is-running .first-run-note {
+  top: auto;
+  right: auto;
+  bottom: 27px;
+  left: 24px;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 200px));
+  min-height: 54px;
+  box-sizing: border-box;
+  padding: 10px 15px;
+  border: 2px solid #32154d;
+  border-radius: 17px 11px 18px 10px;
+  background: rgba(54, 25, 82, 0.94);
+  color: #fff1d8;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 5px 0 #32154d, 0 9px 17px rgba(30, 13, 47, 0.28);
+  transform: rotate(-1deg);
+}
+
+.runner-app.is-running .first-run-icon { color: #ffcc3b; }
+.runner-app.is-running .first-run-note button { color: #ffe9b5; }
+
+.runner-app.is-running .touch-controls {
+  right: 18px;
+  bottom: 24px;
+  grid-template-columns: repeat(2, 58px);
+  gap: 9px;
+}
+
+.runner-app.is-running .touch-controls button {
+  width: 58px;
+  height: 58px;
+  gap: 2px;
+  border: 2px solid #361750;
+  border-radius: 15px 10px 16px 9px;
+  background: linear-gradient(145deg, #622892, #42196a);
+  color: #fff3dc;
+  box-shadow: 0 5px 0 #32154d, 0 9px 15px rgba(27, 12, 43, 0.27);
+  transition: transform 100ms ease, background 100ms ease, box-shadow 100ms ease;
+}
+
+.runner-app.is-running .touch-controls button svg { width: 25px; height: 25px; color: #ffd34b; stroke-width: 2.7; }
+.runner-app.is-running .touch-controls button small { color: #fff2d8; font-size: 7px; font-weight: 900; letter-spacing: 0.12em; }
+.runner-app.is-running .touch-controls button:active { background: #8b3bb1; box-shadow: 0 2px 0 #32154d; transform: translateY(3px); }
+
+@media (max-width: 760px) {
+  .runner-app.is-running .runner-header {
+    min-height: 59px;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .runner-header.is-playing .brand-lockup {
+    gap: 5px;
+    padding: 3px 7px 3px 3px;
+    border-width: 1.5px;
+    border-radius: 10px 7px 10px 6px;
+    box-shadow: 0 3px 0 #32154d, 0 5px 10px rgba(30, 13, 47, 0.2);
+  }
+
+  .runner-header.is-playing .brand-monogram {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    font-size: 22px;
+  }
+
+  .runner-header.is-playing .brand-name-block { gap: 1px; }
+  .runner-header.is-playing .brand-name-block strong { font-size: 10px; }
+  .runner-header.is-playing .brand-name-block small { display: none; }
+
+  .runner-header.is-playing .header-location {
+    max-width: 127px;
+    gap: 4px;
+    padding: 6px 7px;
+    font-size: 6px;
+    letter-spacing: 0;
+  }
+
+  .runner-header.is-playing .header-location svg { width: 10px; height: 10px; }
+  .runner-app.is-running .pause-action { width: 36px; min-width: 36px; min-height: 34px; padding: 0; border-radius: 9px 6px 10px 6px; }
+  .runner-app.is-running .pause-action span { display: none; }
+  .runner-app.is-running .live-hud {
+    top: 67px;
+    right: 10px;
+    left: 10px;
+    grid-template-columns: 1fr 1fr;
+    min-height: 108px;
+    padding: 3px 5px;
+    border-width: 1.5px;
+    border-top-width: 4px;
+    border-radius: 14px 10px 15px 9px;
+    box-shadow: 0 4px 0 #3b1959, 0 8px 15px rgba(32, 16, 48, 0.18);
+  }
+
+  .runner-app.is-running .live-stat {
+    gap: 6px;
+    padding: 6px 7px;
+    border-right: 1px solid rgba(68, 35, 92, 0.2);
+  }
+
+  .runner-app.is-running .live-stat-score,
+  .runner-app.is-running .live-stat-distance { border-bottom: 1px solid rgba(68, 35, 92, 0.18); }
+  .runner-app.is-running .live-stat-zone { border-right: 1px solid rgba(68, 35, 92, 0.2); }
+  .runner-app.is-running .hud-metric-icon { width: 16px; height: 16px; }
+  .runner-app.is-running .hud-stat-copy { gap: 3px; }
+  .runner-app.is-running .hud-stat-copy > span { font-size: 6px; }
+  .runner-app.is-running .hud-stat-copy strong { font-size: 16px; }
+  .runner-app.is-running .live-stat-distance .hud-stat-copy strong { font-size: 15px; }
+  .runner-app.is-running .live-stat-zone .hud-stat-copy strong { font-size: 8px; }
+
+  .runner-app.is-running .care-meter {
+    padding: 5px 7px;
+    border-left: 0;
+  }
+
+  .runner-app.is-running .care-meter-heading { grid-template-columns: 14px 1fr auto; gap: 3px; font-size: 6px; }
+  .runner-app.is-running .care-meter-heading svg { width: 14px; height: 14px; }
+  .runner-app.is-running .care-meter-heading b { font-size: 9px; }
+  .runner-app.is-running .care-meter-track { height: 8px; margin-top: 5px; border-width: 1px; }
+
+  .runner-app.is-running .boost-status {
+    top: 190px;
+    right: 10px;
+    left: 10px;
+    gap: 5px;
+  }
+
+  .runner-app.is-running .boost-chip {
+    min-height: 27px;
+    padding: 0 9px;
+    border-width: 1.5px;
+    font-size: 7px;
+    box-shadow: 0 3px 0 #32154d, 0 5px 9px rgba(32, 15, 51, 0.18);
+  }
+
+  .runner-app.is-running .boost-chip i { width: 9px; height: 9px; border-width: 1px; }
+
+  .runner-app.is-running .event-toast {
+    top: 235px;
+    min-height: 43px;
+    gap: 7px;
+    max-width: calc(100vw - 24px);
+    padding: 7px 10px;
+    border-width: 1.5px;
+    border-radius: 13px 9px 14px 8px;
+    font-size: 8px;
+    letter-spacing: 0.035em;
+    box-shadow: 0 4px 0 #35164f, 0 7px 14px rgba(34, 15, 52, 0.2);
+  }
+
+  .event-toast-icon { width: 25px; height: 25px; border-width: 1.5px; font-size: 15px; }
+  .event-toast-spark { font-size: 16px; }
+
+  .runner-app.is-running .first-run-note {
+    bottom: 27px;
+    left: 10px;
+    width: min(58vw, 230px);
+    max-width: none;
+    min-height: 46px;
+    gap: 6px;
+    padding: 7px 9px;
+    border-width: 1.5px;
+    border-radius: 13px 9px 14px 8px;
+    font-size: 7px;
+    line-height: 1.2;
+  }
+
+  .runner-app.is-running .touch-controls {
+    right: 11px;
+    bottom: 18px;
+    grid-template-columns: repeat(2, 49px);
+    gap: 7px;
+  }
+
+  .runner-app.is-running .touch-controls button {
+    width: 49px;
+    height: 49px;
+    border-width: 1.5px;
+    border-radius: 12px 8px 13px 7px;
+    box-shadow: 0 4px 0 #32154d, 0 7px 12px rgba(27, 12, 43, 0.24);
+  }
+
+  .runner-app.is-running .touch-controls button svg { width: 21px; height: 21px; }
+  .runner-app.is-running .touch-controls button small { font-size: 6px; }
+}
+
+@media (max-width: 390px) {
+  .runner-header.is-playing .header-location { max-width: 112px; padding: 6px 5px; font-size: 5.5px; }
+  .runner-app.is-running .live-hud { right: 8px; left: 8px; }
+  .runner-app.is-running .boost-status { right: 8px; left: 8px; }
+  .runner-app.is-running .boost-chip { padding: 0 7px; font-size: 6px; }
+  .runner-app.is-running .event-toast { max-width: calc(100vw - 18px); font-size: 7px; }
+  .runner-app.is-running .first-run-note { width: min(55vw, 208px); }
+  .runner-app.is-running .touch-controls { right: 9px; bottom: 16px; grid-template-columns: repeat(2, 45px); gap: 6px; }
+  .runner-app.is-running .touch-controls button { width: 45px; height: 45px; }
+}
+
+.runner-header.is-playing .header-location { margin: 0 0 0 auto; }
+.runner-app.is-running .boost-status { align-items: center; }
+.runner-app.is-running .boost-status .pause-action {
+  width: auto;
+  min-width: 112px;
+  min-height: 43px;
+  margin-left: auto;
+  padding: 0 15px;
+  border: 2px solid #32154d;
+  border-radius: 14px 9px 14px 8px;
+  background: #fff0d2;
+  color: #391955;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: 11px;
+  box-shadow: 0 4px 0 #32154d, 0 7px 14px rgba(30, 13, 47, 0.22);
+  transform: rotate(1deg);
+}
+.runner-app.is-running .boost-status .pause-action span { display: inline; }
+.runner-app.is-running .boost-status .pause-action:hover { background: #ffcf39; color: #32154d; }
+
+@media (max-width: 760px) {
+  .runner-header.is-playing .brand-name-block small { display: block; font-size: 4.3px; letter-spacing: 0.015em; }
+  .runner-app.is-running .boost-status .pause-action {
+    min-width: 91px;
+    min-height: 31px;
+    padding: 0 9px;
+    border-width: 1.5px;
+    border-radius: 10px 7px 11px 6px;
+    font-size: 8px;
+    box-shadow: 0 3px 0 #32154d, 0 5px 9px rgba(32, 15, 51, 0.18);
+  }
+  .runner-app.is-running .boost-status .pause-action svg { width: 13px; height: 13px; }
+}
+
+@media (max-width: 390px) {
+  .runner-header.is-playing .brand-name-block small { font-size: 3.9px; }
+  .runner-app.is-running .boost-status .pause-action { min-width: 82px; padding: 0 7px; font-size: 7px; }
+}
+
+/* Compact launch UI over the live campus scene (no poster layer). */
+.runner-app.is-intro .scene-tone {
+  background: linear-gradient(180deg, rgba(35, 17, 58, 0.08) 0%, transparent 34%, rgba(48, 19, 73, 0.08) 72%, rgba(48, 19, 73, 0.2) 100%);
+}
+
+.runner-header.is-intro {
+  min-height: 58px;
+  gap: 8px;
+  padding: 7px 16px;
+}
+
+.runner-header.is-intro .brand-lockup {
+  gap: 7px;
+  padding: 4px 9px 4px 4px;
+  border-width: 1.5px;
+  border-radius: 11px 8px 12px 7px;
+  box-shadow: 0 3px 0 #32154d, 0 5px 12px rgba(29, 14, 46, 0.2);
+}
+
+.runner-header.is-intro .brand-monogram {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  font-size: 23px;
+}
+
+.runner-header.is-intro .brand-name-block { gap: 2px; }
+.runner-header.is-intro .brand-name-block strong { font-size: 12px; }
+.runner-header.is-intro .brand-name-block small { font-size: 5.5px; letter-spacing: 0.035em; }
+
+.runner-header.is-intro .header-location {
+  max-width: 160px;
+  gap: 5px;
+  margin-left: auto;
+  padding: 6px 9px;
+  font-size: 7px;
+  letter-spacing: 0.025em;
+}
+
+.runner-header.is-intro .header-location svg { width: 12px; height: 12px; }
+.runner-header.is-intro .location-dot { width: 6px; height: 6px; }
+.runner-header.is-intro .header-action.map-action { min-height: 32px; padding: 0 9px; border-radius: 9px 6px 10px 6px; }
+
+.landing-hero {
+  top: 70px;
+  right: 24px;
+  width: min(430px, 43vw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 3px 8px;
+  transform: none;
+}
+
+.landing-hero-kicker {
+  grid-column: 1 / -1;
+  gap: 6px;
+  margin: 0 0 1px 3px;
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+.landing-hero-kicker i { width: 6px; height: 6px; }
+
+.landing-wordmark {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  font-size: clamp(42px, 5.8vw, 62px);
+  letter-spacing: -0.075em;
+  line-height: 0.92;
+  -webkit-text-stroke: 1.4px #35144e;
+  text-shadow: 2px 3px 0 #371654, 4px 6px 0 rgba(37, 15, 57, 0.42), 0 8px 14px rgba(30, 14, 47, 0.2);
+}
+
+.landing-wordmark span,
+.landing-wordmark em {
+  display: inline;
+  margin: 0;
+  transform: none;
+}
+
+.landing-slogan {
+  width: auto;
+  max-width: 245px;
+  margin: 1px 0 0 2px;
+  padding: 5px 8px;
+  border-width: 1.5px;
+  border-radius: 9px 6px 10px 6px;
+  font-size: 8px;
+  line-height: 1.15;
+  box-shadow: 0 3px 0 #35164f, 0 5px 11px rgba(35, 14, 56, 0.18);
+}
+
+.landing-route-sticker {
+  gap: 4px;
+  margin: 1px 0 0;
+  padding: 5px 7px;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: rotate(1deg);
+}
+
+.runner-app.is-intro .setup-panel {
+  top: auto;
+  right: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 24px;
+  width: min(450px, calc(50vw - 36px));
+  display: flex;
+  flex-direction: column;
+  max-height: min(65dvh, 470px);
+  padding: 11px 14px 12px;
+  overflow: hidden;
+  border: 1.5px solid #35164f;
+  border-top: 4px solid #ffca36;
+  border-radius: 18px 14px 20px 14px;
+  background: rgba(255, 249, 235, 0.9);
+  box-shadow: 0 4px 0 #35164f, 0 12px 28px rgba(31, 14, 49, 0.24);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.runner-app.is-intro .setup-panel-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+
+.runner-app.is-intro .setup-panel-content::-webkit-scrollbar { display: none; }
+.runner-app.is-intro .setup-panel-bar { min-height: 30px; margin-bottom: 2px; }
+.runner-app.is-intro .setup-panel-number { width: 28px; height: 28px; border-radius: 8px 6px 8px 6px; font-size: 13px; }
+.runner-app.is-intro .setup-panel-label { gap: 7px; }
+.runner-app.is-intro .setup-panel-label strong { font-size: 11px; }
+.runner-app.is-intro .setup-panel-label small { font-size: 6px; }
+.runner-app.is-intro .setup-step { gap: 4px; padding: 4px 7px; font-size: 8px; }
+.runner-app.is-intro .setup-step i { width: 12px; }
+
+.runner-app.is-intro .choice-fieldset,
+.runner-app.is-intro .year-fieldset { min-width: 0; margin-top: 5px; }
+.runner-app.is-intro .choice-fieldset legend { gap: 5px; margin-bottom: 4px; font-size: 9px; }
+.runner-app.is-intro .fieldset-step { width: 15px; height: 15px; border-radius: 4px; font-size: 7px; }
+
+.runner-app.is-intro .gender-options {
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.runner-app.is-intro .gender-option {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 10px 7px 11px 7px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.runner-app.is-intro .gender-icon { width: 14px; height: 14px; }
+
+.runner-app.is-intro .year-options {
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.runner-app.is-intro .year-option {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 9px 6px 10px 6px;
+}
+
+.runner-app.is-intro .year-number { font-size: 7px; }
+.runner-app.is-intro .year-name { font-size: 9px; }
+.runner-app.is-intro .year-tag { gap: 3px; font-size: 7px; }
+.runner-app.is-intro .year-tag i { width: 6px; height: 6px; }
+.runner-app.is-intro .year-note { min-height: 12px; margin-top: 3px; font-size: 8px; }
+.runner-app.is-intro .year-note strong { font-size: 8px; }
+
+.runner-app.is-intro .booster-brief {
+  margin-top: 5px;
+  padding: 5px 6px;
+  border-radius: 10px 7px 11px 7px;
+}
+
+.runner-app.is-intro .booster-brief-title { margin-bottom: 4px; font-size: 8px; }
+.runner-app.is-intro .booster-brief-title small { font-size: 6px; }
+.runner-app.is-intro .booster-brief-items { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+
+.runner-app.is-intro .booster-brief-items > .booster-option {
+  min-width: 0;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px 6px 9px 6px;
+}
+
+.runner-app.is-intro .booster-option > i { width: 18px; height: 18px; border-radius: 5px; }
+.runner-app.is-intro .booster-option > i svg { width: 12px; height: 12px; }
+.runner-app.is-intro .booster-option > span { min-width: 0; }
+.runner-app.is-intro .booster-option strong { overflow: visible; font-size: 8px; text-overflow: clip; white-space: normal; }
+.runner-app.is-intro .booster-option small { overflow: visible; font-size: 6px; text-overflow: clip; white-space: normal; }
+
+.runner-app.is-intro .controls-toggle {
+  position: relative;
+  min-height: 24px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  line-height: 1.15;
+}
+
+.runner-app.is-intro .controls-toggle-copy {
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.15;
+}
+
+.runner-app.is-intro .controls-toggle-copy strong { font-size: 9px; }
+.runner-app.is-intro .controls-toggle-copy small { font-size: 7px; }
+.runner-app.is-intro .toggle-check { flex: 0 0 auto; }
+
+.runner-app.is-intro .setup-footnote {
+  gap: 5px;
+  margin: 5px 0 0;
+  font-size: 7px;
+  line-height: 1.1;
+}
+
+.runner-app.is-intro .landing-start-button {
+  position: relative;
+  z-index: 3;
+  bottom: auto;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 43px;
+  margin: 7px auto 1px;
+  padding: 0 13px;
+  border-width: 2px;
+  border-radius: 11px 6px 12px 7px;
+  font-size: 11px;
+  box-shadow: 0 4px 0 #35164f, 0 6px 0 #e45b38, 0 9px 14px rgba(58, 25, 82, 0.16);
+  transform: rotate(-0.5deg);
+}
+
+.runner-app.is-intro .landing-start-button:hover:not(:disabled) { transform: rotate(-0.5deg) translateY(-1px); }
+.runner-app.is-intro .runner-footer { display: none; }
+
+@media (min-width: 761px) {
+  .runner-app.is-intro .landing-hero { top: 72px; right: 24px; width: min(420px, 42vw); }
+  .runner-app.is-intro .setup-panel { left: 24px; bottom: 20px; width: min(450px, calc(50vw - 36px)); max-height: min(64dvh, 450px); }
+}
+
+@media (max-width: 760px) {
+  .runner-header.is-intro { min-height: 52px; padding: 5px 10px; gap: 5px; }
+  .runner-header.is-intro .brand-lockup { gap: 5px; padding: 3px 7px 3px 3px; }
+  .runner-header.is-intro .brand-monogram { width: 29px; height: 29px; font-size: 21px; }
+  .runner-header.is-intro .brand-name-block strong { font-size: 10px; }
+  .runner-header.is-intro .brand-name-block small { font-size: 4.6px; letter-spacing: 0.02em; }
+  .runner-header.is-intro .header-location { max-width: 132px; gap: 4px; padding: 5px 7px; font-size: 6px; }
+  .runner-header.is-intro .header-location svg { width: 10px; height: 10px; }
+  .runner-header.is-intro .header-action.map-action { width: 30px; min-width: 30px; min-height: 30px; padding: 0; }
+
+  .runner-app.is-intro .landing-hero { top: 59px; right: 12px; left: 12px; width: auto; gap: 2px 6px; }
+  .runner-app.is-intro .landing-hero-kicker { font-size: 6px; margin-bottom: 0; }
+  .runner-app.is-intro .landing-wordmark { gap: 7px; font-size: clamp(37px, 10.5vw, 45px); -webkit-text-stroke-width: 1.2px; text-shadow: 2px 3px 0 #371654, 3px 5px 0 rgba(37, 15, 57, 0.35); }
+  .runner-app.is-intro .landing-slogan { max-width: none; padding: 4px 6px; font-size: 7px; }
+  .runner-app.is-intro .landing-route-sticker { justify-self: end; padding: 4px 6px; font-size: 5.5px; }
+
+  .runner-app.is-intro .setup-panel {
+    top: auto;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 10px;
+    width: auto;
+    max-height: min(61dvh, 430px);
+    padding: 9px 11px 10px;
+    border-radius: 15px 12px 17px 12px;
+    background: rgba(255, 249, 235, 0.88);
+    box-shadow: 0 3px 0 #35164f, 0 9px 22px rgba(31, 14, 49, 0.21);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+
+  .runner-app.is-intro .setup-panel-bar { min-height: 27px; margin-bottom: 1px; }
+  .runner-app.is-intro .setup-panel-number { width: 25px; height: 25px; font-size: 12px; }
+  .runner-app.is-intro .setup-panel-label strong { font-size: 11px; }
+  .runner-app.is-intro .setup-panel-label small { font-size: 5.5px; }
+  .runner-app.is-intro .setup-step { padding: 3px 6px; font-size: 7px; }
+  .runner-app.is-intro .choice-fieldset,
+  .runner-app.is-intro .year-fieldset { margin-top: 4px; }
+  .runner-app.is-intro .choice-fieldset legend { margin-bottom: 3px; font-size: 8.5px; }
+  .runner-app.is-intro .fieldset-step { width: 13px; height: 13px; font-size: 6px; }
+  .runner-app.is-intro .gender-options,
+  .runner-app.is-intro .year-options { gap: 4px; }
+  .runner-app.is-intro .gender-option { min-height: 34px; gap: 3px; padding: 2px 4px; font-size: 8.5px; }
+  .runner-app.is-intro .gender-icon { width: 12px; height: 12px; }
+  .runner-app.is-intro .year-option { min-height: 39px; padding: 3px 5px; }
+  .runner-app.is-intro .year-name { font-size: 8.5px; }
+  .runner-app.is-intro .year-tag { font-size: 6.5px; }
+  .runner-app.is-intro .year-note { min-height: 11px; margin-top: 2px; font-size: 7px; }
+  .runner-app.is-intro .year-note strong { font-size: 7px; }
+  .runner-app.is-intro .booster-brief { margin-top: 4px; padding: 4px 5px; }
+  .runner-app.is-intro .booster-brief-title { margin-bottom: 3px; font-size: 7px; }
+  .runner-app.is-intro .booster-brief-title small { font-size: 5.5px; }
+  .runner-app.is-intro .booster-brief-items { gap: 3px; }
+  .runner-app.is-intro .booster-brief-items > .booster-option { gap: 3px; padding: 3px; }
+  .runner-app.is-intro .booster-option > i { width: 16px; height: 16px; }
+  .runner-app.is-intro .booster-option > i svg { width: 11px; height: 11px; }
+  .runner-app.is-intro .booster-option strong { font-size: 7.5px; line-height: 1.05; }
+  .runner-app.is-intro .booster-option small { font-size: 6px; line-height: 1.05; }
+  .runner-app.is-intro .controls-toggle { min-height: 22px; margin-top: 2px; gap: 6px; }
+  .runner-app.is-intro .toggle-check { width: 15px; height: 15px; }
+  .runner-app.is-intro .controls-toggle-copy { gap: 4px; }
+  .runner-app.is-intro .controls-toggle-copy strong { font-size: 8px; }
+  .runner-app.is-intro .controls-toggle-copy small { display: none; }
+  .runner-app.is-intro .setup-footnote { gap: 4px; margin-top: 4px; font-size: 5.7px; }
+  .runner-app.is-intro .landing-start-button { min-height: 40px; margin-top: 6px; padding: 0 10px; font-size: 10px; }
+}
+
+@media (max-width: 390px) {
+  .runner-header.is-intro .header-location { max-width: 112px; font-size: 5.5px; padding: 5px 6px; }
+  .runner-header.is-intro .brand-name-block small { font-size: 4px; }
+  .runner-app.is-intro .setup-panel { right: 8px; left: 8px; padding-right: 9px; padding-left: 9px; }
+  .runner-app.is-intro .gender-option { gap: 2px; padding: 2px 3px; font-size: 8px; }
+  .runner-app.is-intro .gender-icon { width: 11px; height: 11px; }
+  .runner-app.is-intro .booster-brief-items > .booster-option { gap: 2px; padding: 2px; }
+  .runner-app.is-intro .booster-option > i { width: 14px; height: 14px; }
+  .runner-app.is-intro .booster-option > i svg { width: 10px; height: 10px; }
+  .runner-app.is-intro .booster-option strong { font-size: 7px; }
+  .runner-app.is-intro .booster-option small { font-size: 5.5px; }
+  .runner-app.is-intro .setup-footnote { font-size: 5.3px; }
+}
+
+@media (max-height: 700px) and (max-width: 760px) {
+  .runner-app.is-intro .landing-hero { top: 56px; }
+  .runner-app.is-intro .landing-hero-kicker { display: none; }
+  .runner-app.is-intro .landing-wordmark { font-size: clamp(34px, 9vw, 41px); }
+  .runner-app.is-intro .landing-slogan { padding: 3px 5px; font-size: 6px; }
+  .runner-app.is-intro .landing-route-sticker { padding: 3px 5px; font-size: 5px; }
+  .runner-app.is-intro .setup-panel { max-height: min(63dvh, 430px); padding-top: 7px; padding-bottom: 8px; }
+  .runner-app.is-intro .setup-panel-bar { min-height: 24px; }
+  .runner-app.is-intro .gender-option { min-height: 30px; }
+  .runner-app.is-intro .year-option { min-height: 35px; }
+  .runner-app.is-intro .booster-brief { margin-top: 3px; padding-top: 3px; padding-bottom: 3px; }
+  .runner-app.is-intro .setup-footnote { display: none; }
+}
+
+/* Compact, scene-first chase HUD inspired by the supplied REC gate reference. */
+.runner-app.is-running {
+  --hud-plum: #35184f;
+  --hud-plum-deep: #28123c;
+  --hud-paper: #fff7e8;
+  --hud-gold: #ffd34b;
+  --hud-glass: rgba(48, 24, 71, 0.9);
+  --hud-stroke: rgba(255, 247, 232, 0.28);
+}
+
+.runner-app.is-running .scene-tone.is-playing {
+  background: linear-gradient(180deg, rgba(37, 20, 50, 0.08), transparent 25%, transparent 76%, rgba(37, 20, 50, 0.1));
+}
+
+.runner-app.is-running .runner-header.is-playing {
+  top: 0;
+  right: 0;
+  left: 0;
+  min-height: 0;
+  height: calc(45px + env(safe-area-inset-top));
+  gap: 8px;
+  padding: calc(7px + env(safe-area-inset-top)) 12px 0;
+  pointer-events: none;
+}
+
+.runner-header.is-playing .brand-lockup {
+  gap: 7px;
+  padding: 3px 11px 3px 4px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 999px;
+  background: var(--hud-glass);
+  color: var(--hud-paper);
+  box-shadow: 0 3px 10px rgba(28, 12, 43, 0.2);
+  transform: none;
+  pointer-events: auto;
+}
+
+.runner-header.is-playing .brand-monogram {
+  width: 29px;
+  height: 29px;
+  border: 1.5px solid var(--hud-gold);
+  border-radius: 50%;
+  background: var(--hud-plum-deep);
+  color: var(--hud-gold);
+  font-size: 20px;
+  box-shadow: none;
+}
+
+.runner-header.is-playing .brand-name-block { gap: 0; }
+.runner-header.is-playing .brand-name-block strong { color: var(--hud-paper); font-size: 10px; letter-spacing: 0.09em; }
+.runner-header.is-playing .brand-name-block small,
+.runner-header.is-playing .header-location { display: none; }
+
+.runner-app.is-running .live-hud {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: block;
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.runner-app.is-running .live-stat {
+  position: absolute;
+  z-index: 7;
+  left: 12px;
+  display: flex;
+  min-width: 0;
+  min-height: 31px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 999px;
+  background: var(--hud-glass);
+  box-shadow: 0 3px 9px rgba(28, 12, 43, 0.17);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.runner-app.is-running .live-stat-score { top: calc(53px + env(safe-area-inset-top)); }
+.runner-app.is-running .live-stat-distance { top: calc(91px + env(safe-area-inset-top)); }
+.runner-app.is-running .live-stat-zone { display: none; }
+.runner-app.is-running .hud-metric-icon { width: 15px; height: 15px; color: var(--hud-gold); stroke-width: 2.4; }
+.runner-app.is-running .live-stat-score .hud-metric-icon { fill: rgba(255, 211, 75, 0.22); }
+.runner-app.is-running .hud-stat-copy { gap: 2px; }
+.runner-app.is-running .hud-stat-copy > span { color: rgba(255, 247, 232, 0.72); font-size: 6px; letter-spacing: 0.11em; }
+.runner-app.is-running .hud-stat-copy strong,
+.runner-app.is-running .live-stat-distance .hud-stat-copy strong {
+  color: var(--hud-paper);
+  font-size: 13px;
+  letter-spacing: -0.025em;
+}
+
+.runner-app.is-running .care-meter {
+  position: absolute;
+  z-index: 7;
+  top: calc(53px + env(safe-area-inset-top));
+  right: 12px;
+  bottom: auto;
+  left: auto;
+  display: flex;
+  width: min(142px, calc(50vw - 18px));
+  min-height: 31px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 12px;
+  background: var(--hud-glass);
+  color: var(--hud-paper);
+  box-shadow: 0 3px 9px rgba(28, 12, 43, 0.17);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.runner-app.is-running .care-meter-heading {
+  display: grid;
+  grid-template-columns: 13px 1fr auto;
+  align-items: center;
+  gap: 4px;
+  color: rgba(255, 247, 232, 0.83);
+  font-size: 6px;
+  letter-spacing: 0.09em;
+}
+
+.runner-app.is-running .care-meter-heading svg { width: 12px; height: 12px; color: var(--hud-gold); }
+.runner-app.is-running .care-meter-heading b { color: var(--hud-gold); font-size: 9px; }
+.runner-app.is-running .care-meter-track { height: 5px; margin-top: 0; border: 1px solid rgba(255, 247, 232, 0.3); background: rgba(255, 247, 232, 0.14); box-shadow: none; }
+.runner-app.is-running .care-meter-track i { background: linear-gradient(90deg, #f3ac35, #ffd34b); box-shadow: none; }
+
+.runner-app.is-running .boost-status {
+  top: calc(7px + env(safe-area-inset-top));
+  right: 12px;
+  left: auto;
+  display: flex;
+  max-width: calc(100vw - 145px);
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.runner-app.is-running .boost-chip {
+  min-height: 31px;
+  padding: 0 9px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 999px;
+  background: var(--hud-glass);
+  color: var(--hud-paper);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 3px 9px rgba(28, 12, 43, 0.17);
+  white-space: nowrap;
+}
+
+.runner-app.is-running .boost-chip i { width: 8px; height: 8px; border: 1px solid var(--hud-gold); background: var(--hud-gold); box-shadow: none; }
+.runner-app.is-running .boost-chip.is-coin svg { flex: 0 0 auto; color: var(--hud-gold); }
+.runner-app.is-running .boost-chip.is-club { background: rgba(108, 39, 82, 0.92); }
+.runner-app.is-running .boost-chip.is-hack { background: rgba(129, 72, 27, 0.92); }
+
+.runner-app.is-running .boost-status .pause-action {
+  width: 37px;
+  min-width: 37px;
+  height: 37px;
+  min-height: 37px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 50%;
+  background: rgba(49, 24, 72, 0.92);
+  color: var(--hud-paper);
+  font-size: 0;
+  box-shadow: 0 3px 9px rgba(28, 12, 43, 0.2);
+  transform: none;
+  pointer-events: auto;
+}
+
+.runner-app.is-running .boost-status .pause-action span { display: none; }
+.runner-app.is-running .boost-status .pause-action svg { width: 15px; height: 15px; color: var(--hud-gold); }
+
+.runner-app.is-running .event-toast {
+  top: calc(135px + env(safe-area-inset-top));
+  min-height: 34px;
+  gap: 7px;
+  max-width: calc(100vw - 24px);
+  padding: 5px 11px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 999px;
+  background: rgba(48, 24, 71, 0.94);
+  color: var(--hud-paper);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 3px 10px rgba(28, 12, 43, 0.19);
+}
+
+.runner-app.is-running .event-toast-icon { width: 22px; height: 22px; border-width: 1px; font-size: 13px; box-shadow: none; }
+.runner-app.is-running .event-toast-spark { font-size: 14px; }
+
+.runner-app.is-running .landmark-cue {
+  position: absolute;
+  z-index: 8;
+  right: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  width: min(225px, calc(100vw - 130px));
+  min-height: 53px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 15px 10px 15px 10px;
+  background: rgba(48, 24, 71, 0.94);
+  color: var(--hud-paper);
+  box-shadow: 0 4px 12px rgba(28, 12, 43, 0.22);
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.landmark-cue-icon {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hud-gold);
+  color: var(--hud-plum);
+}
+
+.landmark-cue-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.landmark-cue-copy small { color: rgba(255, 247, 232, 0.7); font-size: 6px; font-weight: 800; letter-spacing: 0.13em; }
+.landmark-cue-copy strong { overflow: hidden; color: var(--hud-paper); font-size: 9px; font-weight: 850; letter-spacing: 0.015em; text-overflow: ellipsis; white-space: nowrap; }
+.landmark-cue-copy em { color: var(--hud-gold); font-size: 7px; font-style: normal; font-weight: 750; letter-spacing: 0.07em; }
+.landmark-cue-arrow { flex: 0 0 auto; color: var(--hud-gold); }
+
+.runner-app.is-running .touch-controls {
+  display: grid;
+  right: auto;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 12px;
+  grid-template-columns: repeat(2, 46px);
+  gap: 6px;
+}
+
+.runner-app.is-running .touch-controls button {
+  width: 46px;
+  height: 46px;
+  gap: 1px;
+  border: 1px solid rgba(255, 247, 232, 0.36);
+  border-radius: 13px;
+  background: rgba(48, 24, 71, 0.76);
+  color: var(--hud-paper);
+  box-shadow: 0 3px 8px rgba(28, 12, 43, 0.18);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.runner-app.is-running .touch-controls button svg { width: 17px; height: 17px; color: var(--hud-gold); stroke-width: 2.3; }
+.runner-app.is-running .touch-controls button small { color: rgba(255, 247, 232, 0.9); font-size: 6px; letter-spacing: 0.1em; }
+.runner-app.is-running .touch-controls button:active { background: rgba(92, 42, 128, 0.94); box-shadow: 0 1px 4px rgba(28, 12, 43, 0.2); transform: translateY(1px); }
+
+.runner-app.is-running .first-run-note {
+  top: auto;
+  right: auto;
+  bottom: calc(122px + env(safe-area-inset-bottom));
+  left: 12px;
+  width: max-content;
+  max-width: min(250px, calc(100vw - 24px));
+  min-height: 32px;
+  box-sizing: border-box;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--hud-stroke);
+  border-radius: 11px;
+  background: rgba(48, 24, 71, 0.9);
+  color: var(--hud-paper);
+  font-size: 7px;
+  line-height: 1.25;
+  letter-spacing: 0.025em;
+  box-shadow: 0 3px 9px rgba(28, 12, 43, 0.15);
+  transform: none;
+}
+
+.runner-app.is-running .first-run-icon { color: var(--hud-gold); }
+.runner-app.is-running .first-run-note button { color: var(--hud-paper); }
+.runner-app.is-running .runner-footer.is-playing { display: none; }
+
+@media (max-width: 760px) {
+  .runner-app.is-running .runner-header.is-playing { height: calc(41px + env(safe-area-inset-top)); padding-right: 9px; padding-left: 9px; }
+  .runner-header.is-playing .brand-lockup { gap: 5px; padding-right: 8px; }
+  .runner-header.is-playing .brand-monogram { width: 27px; height: 27px; font-size: 18px; }
+  .runner-header.is-playing .brand-name-block strong { font-size: 9px; }
+  .runner-app.is-running .live-stat { left: 9px; min-height: 29px; padding: 4px 8px; }
+  .runner-app.is-running .live-stat-score { top: calc(49px + env(safe-area-inset-top)); }
+  .runner-app.is-running .live-stat-distance { top: calc(84px + env(safe-area-inset-top)); }
+  .runner-app.is-running .care-meter { top: calc(49px + env(safe-area-inset-top)); right: 9px; width: min(133px, calc(50vw - 16px)); min-height: 29px; padding: 5px 8px; }
+  .runner-app.is-running .boost-status { top: calc(6px + env(safe-area-inset-top)); right: 9px; gap: 4px; }
+  .runner-app.is-running .boost-chip { min-height: 29px; padding: 0 8px; font-size: 6px; }
+  .runner-app.is-running .boost-status .pause-action { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+  .runner-app.is-running .event-toast { top: calc(122px + env(safe-area-inset-top)); font-size: 7px; }
+  .runner-app.is-running .landmark-cue { right: 9px; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(205px, calc(100vw - 122px)); min-height: 49px; gap: 7px; padding: 6px 8px; border-radius: 13px 9px 13px 9px; }
+  .landmark-cue-icon { width: 28px; height: 28px; }
+  .landmark-cue-copy strong { font-size: 8px; }
+  .landmark-cue-copy em { font-size: 6px; }
+  .runner-app.is-running .touch-controls { bottom: calc(10px + env(safe-area-inset-bottom)); left: 9px; grid-template-columns: repeat(2, 44px); gap: 5px; }
+  .runner-app.is-running .touch-controls button { width: 44px; height: 44px; }
+  .runner-app.is-running .first-run-note { bottom: calc(112px + env(safe-area-inset-bottom)); left: 9px; max-width: min(235px, calc(100vw - 18px)); font-size: 6.5px; }
+}
+
+@media (max-width: 390px) {
+  .runner-app.is-running .runner-header.is-playing { padding-right: 8px; padding-left: 8px; }
+  .runner-app.is-running .live-stat { left: 8px; }
+  .runner-app.is-running .live-stat-score { top: calc(47px + env(safe-area-inset-top)); }
+  .runner-app.is-running .live-stat-distance { top: calc(81px + env(safe-area-inset-top)); }
+  .runner-app.is-running .care-meter { top: calc(47px + env(safe-area-inset-top)); right: 8px; width: min(118px, calc(50vw - 15px)); }
+  .runner-app.is-running .boost-status { right: 8px; }
+  .runner-app.is-running .boost-chip { padding-right: 7px; padding-left: 7px; }
+  .runner-app.is-running .landmark-cue { right: 8px; width: min(190px, calc(100vw - 118px)); }
+  .runner-app.is-running .touch-controls { left: 8px; grid-template-columns: repeat(2, 42px); gap: 5px; }
+  .runner-app.is-running .touch-controls button { width: 42px; height: 42px; }
+}
+
+@media (max-height: 620px) and (max-width: 760px) {
+  .runner-app.is-running .landmark-cue { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+  .runner-app.is-running .touch-controls { grid-template-columns: repeat(2, 40px); }
+  .runner-app.is-running .touch-controls button { width: 40px; height: 40px; }
+  .runner-app.is-running .first-run-note { bottom: calc(101px + env(safe-area-inset-bottom)); }
+}

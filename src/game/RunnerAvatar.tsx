@@ -34,7 +34,7 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
     const state = runtime.current;
     const fx = Math.sin(state.heading);
     const fz = -Math.cos(state.heading);
-    const chaseGap = 9.5 - Math.min(5.5, (100 - state.careMeter) * 0.055);
+    const chaseGap = 5.5 - Math.min(1.8, (100 - state.careMeter) * 0.018);
     const x = state.positionX - (chaser ? fx * chaseGap : 0);
     const z = state.positionZ - (chaser ? fz * chaseGap : 0);
     const jumpProgress = state.jumpTimer > 0 ? 1 - state.jumpTimer / JUMP_DURATION : 0;
@@ -46,7 +46,7 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
 
     root.position.set(x, groundY + jumpY, z);
     root.rotation.y = Math.atan2(fx, fz);
-    const chaserScale = 0.27 + ((100 - state.careMeter) / 100) * 0.43;
+    const chaserScale = 0.48 + ((100 - state.careMeter) / 100) * 0.42;
     root.scale.setScalar(chaser ? chaserScale : 1);
 
     const lowering = slide * 0.65;
@@ -67,9 +67,9 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
     if (headRef.current) headRef.current.position.y = (chaser ? 1.72 : 1.8) - lowering * 0.95;
   });
 
-  const tag = chaser ? { hex: '#4c82bc', ink: '#f6fbff' } : YEAR_TAGS[profile.year];
-  const shirt = chaser ? '#a6a4d0' : '#eee9dd';
-  const trousers = chaser ? '#17191d' : '#28443b';
+  const tag = chaser ? { hex: '#f4bc3f', ink: '#382052' } : YEAR_TAGS[profile.year];
+  const shirt = chaser ? '#5e3976' : '#eee9dd';
+  const trousers = chaser ? '#252032' : '#28443b';
 
   return (
     <group ref={rootRef} name={chaser ? 'student-care-chaser' : 'student-runner'}>
@@ -113,11 +113,11 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
       </group>
 
       <mesh position={chaser ? [0, 1.25, -0.235] : [0, 1.19, -0.351]} castShadow={false}>
-        <boxGeometry args={[0.17, 0.22, 0.026]} />
+        <boxGeometry args={chaser ? [0.34, 0.22, 0.035] : [0.17, 0.22, 0.026]} />
         <meshStandardMaterial color={tag.hex} roughness={0.58} />
       </mesh>
-      <mesh position={chaser ? [0, 1.3, -0.253] : [0, 1.24, -0.368]} castShadow={false}>
-        <boxGeometry args={[0.075, 0.02, 0.01]} />
+      <mesh position={chaser ? [0, 1.3, -0.258] : [0, 1.24, -0.368]} castShadow={false}>
+        <boxGeometry args={chaser ? [0.22, 0.025, 0.012] : [0.075, 0.02, 0.01]} />
         <meshStandardMaterial color={tag.ink} roughness={0.55} />
       </mesh>
 
