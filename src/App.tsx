@@ -6,19 +6,15 @@ import {
   ArrowRight,
   ArrowUp,
   Coins,
-  Flag,
   Map as MapIcon,
-  MapPin,
   Pause,
   PersonStanding,
   Play,
-  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
   Sun,
-  Trophy,
   UserRound,
   Volume2,
   VolumeX,
@@ -197,6 +193,7 @@ function createRuntime(
     toastQueue: [],
     toastUntil: 0,
     hitFlashUntil: 0,
+    hitstopUntil: 0,
     collected: 0,
     cleanPasses: 0,
     collectedPickups: new Set(),
@@ -471,25 +468,22 @@ function GameHeader({
       {playing && (
         <>
           <div className="live-hud" aria-live="off" aria-label="Run stats">
-            <div className="live-stat live-stat-score">
-              <Trophy className="hud-metric-icon" size={22} aria-hidden="true" />
-              <div className="hud-stat-copy"><span>RUN SCORE</span><strong>{formatNumber(stats.score)}</strong></div>
+            <div className="run-score-block" aria-label={`Score ${formatNumber(stats.score)}`}>
+              <span className="sr-only">SCORE</span>
+              <strong>{formatNumber(stats.score)}</strong>
             </div>
-            <div className="live-stat live-stat-distance">
-              <MapPin className="hud-metric-icon" size={21} aria-hidden="true" />
-              <div className="hud-stat-copy"><span>DISTANCE</span><strong>{formatDistance(stats.distance)}</strong></div>
+            <div className="run-context">
+              <span className="run-circuit">{stats.circuitName}</span>
+              <span className="run-next"><b>UP NEXT</b> {stats.nextLandmark}</span>
+              <span className="run-distance">{formatDistance(stats.distance)}</span>
             </div>
-            <div className="live-stat live-stat-zone">
-              <RefreshCw className="hud-metric-icon" size={19} aria-hidden="true" />
-              <div className="hud-stat-copy"><span>ON THE LOOP</span><strong>{stats.landmark}</strong></div>
-            </div>
-            <div className="care-meter" aria-label={`Student Care chase gap ${Math.max(0, Math.round(stats.careMeter))} percent`}>
-              <div className="care-meter-heading"><Flag size={17} aria-hidden="true" /><span>STUDENT CARE</span><b>{Math.max(0, Math.round(stats.careMeter))}%</b></div>
-              <div className="care-meter-track"><i style={{ width: `${Math.max(0, stats.careMeter)}%` }} /></div>
+            <div className={`care-meter${stats.careMeter < 40 ? ' is-critical' : ''}`} aria-label={`Student Care ${Math.max(0, Math.round(stats.careMeter))} percent; chaser is closing in`}>
+              <span className="care-meter-heading">CARE</span>
+              <div className="care-meter-track"><i style={{ height: `${Math.max(0, stats.careMeter)}%` }} /></div>
+              <b>{Math.max(0, Math.round(stats.careMeter))}</b>
             </div>
           </div>
           <div className="boost-status" aria-label="Run counters and power-ups">
-            <span className="boost-chip is-route" title={`Selected circuit: ${stats.circuitName}`}><Flag size={12} aria-hidden="true" />{stats.circuitName}</span>
             <span className="boost-chip is-coin" aria-label={`${formatNumber(stats.coins)} campus coins`}><Coins size={13} aria-hidden="true" />{formatNumber(stats.coins)}</span>
             {stats.shield && <span className="boost-chip is-od"><i />OD COVER</span>}
             {stats.scoreBoost && <span className="boost-chip is-club"><i />2× POINTS</span>}
@@ -615,11 +609,6 @@ function GameOverlays({
         <>
           {stats.toast && <div className={`event-toast${stats.hitFlash ? ' is-hit' : ''}`} role="status"><span className="event-toast-icon">!</span><strong>{stats.toast}</strong><span className="event-toast-spark">✦</span></div>}
           {visibleButtons && <TouchControls onAction={onAction} />}
-          <div className="landmark-cue" aria-label={`Next ${stats.circuitName.toLowerCase()} landmark: ${stats.nextLandmark}, ${formatDistance(stats.nextLandmarkDistance)} ahead`}>
-            <span className="landmark-cue-icon"><MapPin size={16} aria-hidden="true" /></span>
-            <span className="landmark-cue-copy"><small>UP NEXT</small><strong>{stats.nextLandmark}</strong><em>{formatDistance(stats.nextLandmarkDistance)} AHEAD</em></span>
-            <ArrowRight className="landmark-cue-arrow" size={17} aria-hidden="true" />
-          </div>
         </>
       )}
       <RunOverlay phase={phase} stats={stats} profile={profile} onResume={onResume} onRestart={onRestart} onSetup={onSetup} onOpenMap={onOpenMap} />
@@ -870,13 +859,17 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
         queueToast(state, obstacleId === 'campus-wall' ? 'WALL SLIDE · WATCH THE EDGE' : 'STUMBLE · FIND A CLEAR LINE');
       }
       state.hitFlashUntil = now + 300;
+      // Keep real-time feedback/UI alive, but nearly freeze gameplay for 70 ms.
+      // Extending the deadline on another hit avoids a visible double-step.
+      state.hitstopUntil = Math.max(state.hitstopUntil, now + 70);
       state.stumbleCooldownUntil = state.elapsed + 0.8;
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0, (now - previous) / 1000));
+      const wallDt = Math.min(0.05, Math.max(0, (now - previous) / 1000));
       previous = now;
       const runtime = runtimeRef.current;
+      const dt = now < runtime.hitstopUntil ? wallDt * 0.05 : wallDt;
 
       if (phaseRef.current === 'playing') {
         runtime.elapsed += dt;

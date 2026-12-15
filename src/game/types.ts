@@ -47,6 +47,8 @@ export interface GameRuntime {
   toastQueue: string[];
   toastUntil: number;
   hitFlashUntil: number;
+  /** Wall-clock deadline for the brief post-collision gameplay hitstop. */
+  hitstopUntil: number;
   collected: number;
   cleanPasses: number;
   collectedPickups: Set<string>;

@@ -1,5 +1,5 @@
 export const CHUNK_SIZE = 40;
-export const STREAM_RADIUS = 2;
+export const STREAM_RADIUS = 1;
 export const MAX_SPEED_WITH_BURST = 26.68;
 export const REACTION_SECONDS = 0.9;
 export const MIN_PASSAGE_WIDTH = 2.2;

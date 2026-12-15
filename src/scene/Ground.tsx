@@ -14,7 +14,7 @@ interface GroundProps {
 const EXTERIOR_GREEN_COLOR = new THREE.Color('#739b6b');
 
 const AREA_COLORS: Record<AreaKind, THREE.Color> = {
-  lawn: new THREE.Color('#82a879'),
+  lawn: new THREE.Color('#6f9166'),
   paved: new THREE.Color('#cfc9be'),
   pitch: new THREE.Color('#65995f'),
   parking: new THREE.Color('#7f868d'),
