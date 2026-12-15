@@ -19,14 +19,19 @@ import {
   STREAM_RADIUS,
   OBSTACLE_KINDS,
   generateProceduralChunk,
-  getDifficultyTier,
-  isHazardActive,
   type PickupKind,
   type ProceduralChunk,
   type ObstacleKind,
 } from './procedural';
+import {
+  getCircuitHazards,
+  getCircuitPickups,
+  type CircuitRoute,
+  type CircuitSet,
+} from './circuits';
+import type { PathGraph } from '../logic/route';
 import type { GamePhase, GameRuntime, RunnerProfile } from './types';
-import { isWorldPositionClear, sampleWorldHeight, START_WARMUP_METRES, type WorldCollisionField } from './world';
+import { isWorldPositionClear, sampleWorldHeight, type CampusPathField, type WorldCollisionField } from './world';
 
 interface GameWorldProps {
   campus: CampusData;
@@ -35,6 +40,10 @@ interface GameWorldProps {
   phase: GamePhase;
   profile: RunnerProfile | null;
   collisionField: WorldCollisionField;
+  campusPathField: CampusPathField;
+  pathGraph: PathGraph;
+  circuitSet: CircuitSet;
+  openingRoutes: CircuitRoute[];
 }
 
 const MAX_CELLS = (STREAM_RADIUS * 2 + 1) ** 2;
@@ -42,7 +51,7 @@ const MAX_TREES = MAX_CELLS * 4;
 const MAX_OBSTACLES_PER_CELL = 2;
 const MAX_OBSTACLES = MAX_CELLS * MAX_OBSTACLES_PER_CELL;
 type ObstacleVisualKind = Exclude<ObstacleKind, 'crate'>;
-type ObstacleInstance = { x: number; y: number; z: number; scale?: number; color?: string };
+type ObstacleInstance = { x: number; y: number; z: number; scale?: number; color?: string; rotationY?: number };
 const OBSTACLE_VISUAL_KINDS: ObstacleVisualKind[] = OBSTACLE_KINDS.filter(
   (kind): kind is ObstacleVisualKind => kind !== 'crate'
 );
@@ -100,7 +109,21 @@ function updateInstanced(
   mesh.computeBoundingSphere();
 }
 
-function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: React.MutableRefObject<GameRuntime> }) {
+function ProceduralWorld({
+  campus,
+  runtime,
+  campusPathField,
+  pathGraph,
+  circuitSet,
+  openingRoutes,
+}: {
+  campus: CampusData;
+  runtime: React.MutableRefObject<GameRuntime>;
+  campusPathField: CampusPathField;
+  pathGraph: PathGraph;
+  circuitSet: CircuitSet;
+  openingRoutes: CircuitRoute[];
+}) {
   const groundRef = useRef<THREE.InstancedMesh>(null);
   const roadRef = useRef<THREE.InstancedMesh>(null);
   const trunkRef = useRef<THREE.InstancedMesh>(null);
@@ -155,12 +178,15 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
     const state = runtime.current;
     const centerX = Math.floor(state.positionX / CHUNK_SIZE);
     const centerZ = Math.floor(state.positionZ / CHUNK_SIZE);
-    const tier = getDifficultyTier(state.runDistance);
+    const route = state.circuitsCompleted === 0
+      ? openingRoutes[state.circuitIndex]
+      : circuitSet.circuits[state.circuitIndex];
+    if (!route) return;
     const positionBucketX = Math.floor(state.positionX / 6);
     const positionBucketZ = Math.floor(state.positionZ / 6);
     const headingBucket = Math.floor((state.heading + Math.PI) / 0.16);
-    const distanceBucket = Math.floor(state.runDistance / 8);
-    const key = `${centerX}:${centerZ}:${tier}:${state.runSeed}:${positionBucketX}:${positionBucketZ}:${headingBucket}:${distanceBucket}:${state.collectedPickups.size}:${state.skippedHazards.size}`;
+    const distanceBucket = Math.floor(state.routeDistance / 6);
+    const key = `${centerX}:${centerZ}:${route.id}:${state.circuitsCompleted}:${state.runSeed}:${positionBucketX}:${positionBucketZ}:${headingBucket}:${distanceBucket}:${state.collectedPickups.size}:${state.skippedHazards.size}`;
     if (dirtyKey.current === key) return;
     dirtyKey.current = key;
 
@@ -211,44 +237,40 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
           });
         }
 
-        for (const obstacle of chunk.obstacles) {
-          if (!isHazardActive(obstacle, state.runDistance) || state.skippedHazards.has(obstacle.id)) continue;
-          if (state.runDistance < START_WARMUP_METRES && Math.hypot(obstacle.x - state.startX, obstacle.z - state.startZ) < 35) continue;
-          const rx = obstacle.x - state.positionX;
-          const rz = obstacle.z - state.positionZ;
-          const forward = rx * Math.sin(state.heading) - rz * Math.cos(state.heading);
-          const lateral = Math.abs(rx * Math.cos(state.heading) + rz * Math.sin(state.heading));
-          if (forward < -8 || forward > 126 || lateral > 19) continue;
-          // Avoid late difficulty/warm-up unlock pop-ins inside reaction distance.
-          const leavingWarmup = state.runDistance < START_WARMUP_METRES + 20 &&
-            state.runDistance >= START_WARMUP_METRES &&
-            Math.hypot(obstacle.x - state.startX, obstacle.z - state.startZ) < 35;
-          if ((obstacle.unlockDistance > 0 || leavingWarmup) && forward < 27) continue;
-          const visualKind: ObstacleVisualKind = obstacle.kind === 'crate' ? 'bench' : obstacle.kind;
-          obstacles[visualKind].push({
-            x: obstacle.x,
-            y: sampleWorldHeight(campus, obstacle.x, obstacle.z) + obstacleY[obstacle.kind],
-            z: obstacle.z,
-            scale: obstacle.kind === 'crate' ? 0.58 : 1,
-            color: visualKind === 'bench' ? (obstacle.kind === 'crate' ? '#c78a4b' : '#a86838') : undefined,
-          });
-        }
-
-        for (const pickup of chunk.pickups) {
-          const rx = pickup.x - state.positionX;
-          const rz = pickup.z - state.positionZ;
-          const forward = rx * Math.sin(state.heading) - rz * Math.cos(state.heading);
-          const lateral = Math.abs(rx * Math.cos(state.heading) + rz * Math.sin(state.heading));
-          if (forward < -8 || forward > 126 || lateral > 19 || state.collectedPickups.has(pickup.id)) continue;
-          if (state.runDistance < START_WARMUP_METRES && Math.hypot(pickup.x - state.startX, pickup.z - state.startZ) < 35) continue;
-          pickups.push({
-            x: pickup.x,
-            y: sampleWorldHeight(campus, pickup.x, pickup.z) + 0.92,
-            z: pickup.z,
-            kind: pickup.kind,
-          });
-        }
       }
+    }
+
+    const routeInstance = state.circuitsCompleted;
+    for (const obstacle of getCircuitHazards(state.runSeed, route, pathGraph, campusPathField, routeInstance)) {
+      if (state.skippedHazards.has(obstacle.id)) continue;
+      const rx = obstacle.x - state.positionX;
+      const rz = obstacle.z - state.positionZ;
+      const forward = rx * Math.sin(state.heading) - rz * Math.cos(state.heading);
+      const lateral = Math.abs(rx * Math.cos(state.heading) + rz * Math.sin(state.heading));
+      if (forward < -10 || forward > 126 || lateral > 19) continue;
+      const visualKind: ObstacleVisualKind = obstacle.kind === 'crate' ? 'bench' : obstacle.kind;
+      const roadYaw = Math.PI - obstacle.heading;
+      obstacles[visualKind].push({
+        x: obstacle.x,
+        y: sampleWorldHeight(campus, obstacle.x, obstacle.z) + obstacleY[obstacle.kind],
+        z: obstacle.z,
+        scale: obstacle.kind === 'crate' ? 0.58 : 1,
+        rotationY: obstacle.kind === 'bench' || obstacle.kind === 'cart' ? roadYaw : roadYaw + Math.PI / 2,
+        color: visualKind === 'bench' ? (obstacle.kind === 'crate' ? '#c78a4b' : '#a86838') : undefined,
+      });
+    }
+    for (const pickup of getCircuitPickups(state.runSeed, route, pathGraph, campusPathField, routeInstance)) {
+      const rx = pickup.x - state.positionX;
+      const rz = pickup.z - state.positionZ;
+      const forward = rx * Math.sin(state.heading) - rz * Math.cos(state.heading);
+      const lateral = Math.abs(rx * Math.cos(state.heading) + rz * Math.sin(state.heading));
+      if (forward < -10 || forward > 126 || lateral > 19 || state.collectedPickups.has(pickup.id)) continue;
+      pickups.push({
+        x: pickup.x,
+        y: sampleWorldHeight(campus, pickup.x, pickup.z) + 0.92,
+        z: pickup.z,
+        kind: pickup.kind,
+      });
     }
 
     updateInstanced(groundRef.current, grounds, dummy);
@@ -275,7 +297,7 @@ function ProceduralWorld({ campus, runtime }: { campus: CampusData; runtime: Rea
       mesh.count = items.length;
       items.forEach((entry, index) => {
         dummy.position.set(entry.x, entry.y, entry.z);
-        dummy.rotation.set(0, 0, 0);
+        dummy.rotation.set(0, entry.rotationY ?? 0, 0);
         dummy.scale.setScalar(entry.scale ?? 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(index, dummy.matrix);
@@ -431,7 +453,18 @@ function FrameTimeMonitor({ onLowQuality }: { onLowQuality: () => void }) {
   return null;
 }
 
-function GameWorldComponent({ campus, lighting, runtime, phase, profile, collisionField }: GameWorldProps) {
+function GameWorldComponent({
+  campus,
+  lighting,
+  runtime,
+  phase,
+  profile,
+  collisionField,
+  campusPathField,
+  pathGraph,
+  circuitSet,
+  openingRoutes,
+}: GameWorldProps) {
   const [lowQuality, setLowQuality] = useState(false);
   const displayProfile = profile ?? { gender: 'nonbinary' as const, year: 1 as const };
   const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 720;
@@ -479,7 +512,7 @@ function GameWorldComponent({ campus, lighting, runtime, phase, profile, collisi
       />
       <Lamps lamps={campus.lamps} elevation={campus.elevation} nightFactor={0} lowQuality />
       <CampusProps items={campus.props} elevation={campus.elevation} castShadow={false} />
-      <ProceduralWorld campus={campus} runtime={runtime} />
+      <ProceduralWorld campus={campus} runtime={runtime} campusPathField={campusPathField} pathGraph={pathGraph} circuitSet={circuitSet} openingRoutes={openingRoutes} />
       <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} />
       <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} chaser />
       {!lowQuality && <PostFX effectiveQuality="medium" nightFactor={lighting.nightFactor} />}

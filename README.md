@@ -2,11 +2,11 @@
 
 **REC RUN** is a campus-path endless runner set on the real Rajalakshmi Engineering College campus in Thandalam, Chennai (`13.0088° N, 80.0036° E`). Runner movement stays on the surveyed road and walkway network, while the full interactive **REC 3D campus map** remains available from the header. Both experiences share the measured roads, building footprints, landscape, and terrain.
 
-Built with **Vite + React + TypeScript**, **Three.js / `@react-three/fiber` / `@react-three/drei`**, **Tailwind CSS**, and **`zod`**. Campus geometry is loaded from [`public/campus.json`](public/campus.json) and rendered procedurally—no external `.glb` downloads or API keys. The 3D experience uses midday lighting, terrain-aware elevation, instanced foliage, and a reduced-rendering mode (no real-time shadows or post-processing) to keep the runner responsive on phones.
+The site opens on the full interactive **REC 3D campus map**; a compact **PLAY REC RUN** button takes visitors to the runner, which can return to the map from its header. Built with **Vite + React + TypeScript**, **Three.js / `@react-three/fiber` / `@react-three/drei`**, **Tailwind CSS**, and **`zod`**. Campus geometry is loaded from [`public/campus.json`](public/campus.json) and rendered procedurally—no external `.glb` downloads or API keys. The 3D experience uses midday lighting, terrain-aware elevation, instanced foliage, and a reduced-rendering mode (no real-time shadows or post-processing) to keep the runner responsive on phones.
 
 ### REC RUN — Campus Endless Runner
 
-Choose a gender presentation and year before starting. The run opens just outside the REC entrance arch, with a compact score/coin HUD and Student Care pursuing from behind. The year sets the player's ID tag: **brown for year 1, red for year 2, yellow for year 3, and green for year 4**. The runner automatically traverses the connected surveyed campus paths; left/right moves between the **left, center, and right** path positions. At junctions, a side position can select the matching branch, keeping the full campus network—including Idea Factory and Ruby Hostel—reachable without grass shortcuts.
+Choose a gender presentation and year before starting. The opening run starts just outside the REC entrance arch, with a compact score/coin HUD and Student Care pursuing from behind. The year sets the player's ID tag: **brown for year 1, red for year 2, yellow for year 3, and green for year 4**. The runner follows one of three fixed, closed circuits—**North Circuit**, **West Spine**, or **South Campus**—over surveyed campus roads. Each completed lap switches to a different circuit; the route stays authored while left/right steers between the **left, center, and right** path positions, with no grass shortcuts.
 
 | Action | Touch | Keyboard |
 | :--- | :--- | :--- |
@@ -16,7 +16,7 @@ Choose a gender presentation and year before starting. The run opens just outsid
 | Pause | Pause button | `Esc` or `P` |
 | Restart after a run | Run it back | `Space` or `Enter` |
 
-Barricades, benches, exam banners, crowds, carts, puddles, traffic cones, and delivery crates keep the run varied; hazards arrive on a **26 m cadence** while retaining a 2.6 m safe corridor and a three-metre reaction buffer at max burst pace. Coins, **OD slips** (one close-call cover), **club events** (2× score), and **hackathons** (speed bursts) sit on riskier lines. Student Care closes the gap after stumbles as the pace ramps to its cap; difficulty then plateaus for long runs. Best score and distance are saved locally when browser storage is available.
+Barricades, benches, exam banners, crowds, carts, puddles, traffic cones, and delivery crates are placed on the selected route; hazards arrive on a **26 m cadence**, preserve a clear alternate lane, and leave about **2 m beyond the 0.9-second reaction distance** at max burst pace. Coins, **OD slips** (one close-call cover), **club events** (2× score), and **hackathons** (speed bursts) sit on riskier lines. Circuit-specific landmark cues call out the next campus stop. Student Care closes the gap after stumbles as the pace ramps to its cap; difficulty then plateaus for long runs. Best score and distance are saved locally when browser storage is available.
 
 ### Standalone Blender Script (`rec_campus_blender.py`)
 Want to render high-resolution Cycles/EEVEE stills or flythroughs in Blender?
@@ -86,12 +86,12 @@ npm run preview
 ```
 
 `npm run budget` executes [`scripts/check-budget.mjs`](scripts/check-budget.mjs), which enforces:
-1. **Scene Triangle Ceiling (`<= 150,000` tris):** Includes the worst-case streamed-chunk window; current check is **`144,978` tris**.
-2. **Gzipped JS Bundle Ceiling (`<= 400 KB`):** Current production build is **`330.4 KB` gzipped** across all JS chunks.
-3. **Draw-call Ceiling:** The streamed world uses **11 / 12** pooled draw calls.
+1. **Scene Triangle Ceiling (`<= 150,000` tris):** Includes the worst-case streamed-chunk window; current check is **`148,228` tris**.
+2. **Gzipped JS Bundle Ceiling (`<= 400 KB`):** Current production build is **`340.0 KB` gzipped** across all JS chunks.
+3. **Draw-call Ceiling:** The streamed world uses **12 / 12** pooled draw calls.
 4. **Campus Data Integrity:** Validates verified footprints and searchable rooms.
 
-`npm run fairness` executes [`scripts/test-fairness.mjs`](scripts/test-fairness.mjs): a headless max-speed bot covers 50 deterministic seeds over 5 km each and checks safe-corridor width and hazard reaction spacing.
+`npm run fairness` executes [`scripts/test-fairness.mjs`](scripts/test-fairness.mjs): a 50-seed circuit bot verifies surveyed-route traversal, deterministic hazard/pickup placement, landmark ordering, alternate-lane clearance, hazard reaction spacing, and circuit transitions.
 
 ---
 
@@ -139,7 +139,7 @@ rec-3d/
 │   ├── project.py                # Reconciles REC.kml + OSM + DEM -> public/campus.json
 │   ├── build_campus.py           # Optional headless Blender script -> low-poly .glb export
 │   ├── check-budget.mjs          # Triangle, streamed draw-call, and bundle budget
-│   └── test-fairness.mjs         # 50-seed, 5 km headless obstacle fairness bot
+│   └── test-fairness.mjs         # 50-seed fixed-circuit gameplay fairness bot
 ├── src/
 │   ├── data/load.ts              # Progress-tracked fetch + strict Zod validation + 404/schema fallback
 │   ├── logic/                    # elevation.ts, solar.ts, route.ts (A*), search.ts, tour.ts

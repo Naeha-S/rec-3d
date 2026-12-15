@@ -7,6 +7,8 @@ export interface GraphEdge {
   length: number;
   weight: number;
   width: number;
+  /** Surveyed source road ids for circuit-restricted traversal. */
+  pathIds: string[];
 }
 
 export interface BuildingEntrance {
@@ -95,7 +97,7 @@ export function buildPathGraph(campus: CampusData): PathGraph {
     return index;
   }
 
-  function addUndirectedEdge(u: number, v: number, slope: number, lit: boolean, width: number) {
+  function addUndirectedEdge(u: number, v: number, slope: number, lit: boolean, width: number, pathId?: string) {
     if (u === v) return;
     const length = Math.hypot(nodes[u][0] - nodes[v][0], nodes[u][1] - nodes[v][1]);
     if (length < 0.05) return;
@@ -105,14 +107,16 @@ export function buildPathGraph(campus: CampusData): PathGraph {
     if (forward) {
       forward.width = Math.max(forward.width, width);
       forward.weight = Math.min(forward.weight, weight);
+      if (pathId && !forward.pathIds.includes(pathId)) forward.pathIds.push(pathId);
     } else {
-      adj[u].push({ to: v, length, weight, width });
+      adj[u].push({ to: v, length, weight, width, pathIds: pathId ? [pathId] : [] });
     }
     if (reverse) {
       reverse.width = Math.max(reverse.width, width);
       reverse.weight = Math.min(reverse.weight, weight);
+      if (pathId && !reverse.pathIds.includes(pathId)) reverse.pathIds.push(pathId);
     } else {
-      adj[v].push({ to: u, length, weight, width });
+      adj[v].push({ to: u, length, weight, width, pathIds: pathId ? [pathId] : [] });
     }
   }
 
@@ -125,6 +129,7 @@ export function buildPathGraph(campus: CampusData): PathGraph {
     slope: number;
     lit: boolean;
     width: number;
+    pathId: string;
     walkRadius: number;
     splits: SplitPoint[];
   }
@@ -152,6 +157,7 @@ export function buildPathGraph(campus: CampusData): PathGraph {
         slope: path.slope,
         lit: path.lit,
         width: path.width,
+        pathId: path.id,
         walkRadius: Math.max(0.18, path.width * 0.5 - 0.3),
         splits: [{ t: 0, x: ax, z: az }, { t: 1, x: bx, z: bz }],
       });
@@ -244,7 +250,7 @@ export function buildPathGraph(campus: CampusData): PathGraph {
     for (let index = 0; index < splits.length - 1; index += 1) {
       const from = getOrAddNode(splits[index].x, splits[index].z);
       const to = getOrAddNode(splits[index + 1].x, splits[index + 1].z);
-      addUndirectedEdge(from, to, segment.slope, segment.lit, segment.width);
+      addUndirectedEdge(from, to, segment.slope, segment.lit, segment.width, segment.pathId);
     }
   }
 

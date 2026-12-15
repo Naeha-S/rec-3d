@@ -25,6 +25,8 @@ export interface PathAdvance {
   cursor: PathCursor;
   lane: PathLane;
   distance: number;
+  routeIndex: number;
+  routeComplete: boolean;
 }
 
 interface NextPathEdge {
@@ -34,7 +36,7 @@ interface NextPathEdge {
 }
 
 const PATH_EDGE_MARGIN = 0.3;
-const SIDE_LANE_FILL = 0.7;
+const SIDE_LANE_FILL = 0.87;
 const TURN_BLEND_METRES = 2.4;
 const TURN_THRESHOLD = 0.22;
 
@@ -191,21 +193,33 @@ export function findPathStart(
   };
 }
 
-/** Advances along connected campus paths. At a junction the lane selects left, straight, or right. */
+/** Advances along surveyed paths; a supplied route locks junctions, while generic traversal uses lane intent. */
 export function advancePathCursor(
   graph: PathGraph,
   pathField: CampusPathField,
   cursor: PathCursor,
   lane: PathLane,
-  distance: number
+  distance: number,
+  routeNodes?: number[],
+  startRouteIndex = 0
 ): PathAdvance {
   let fromNode = cursor.fromNode;
   let toNode = cursor.toNode;
   let progress = cursor.progress;
   let turnBlendIn = cursor.turnBlendIn;
   let activeLane = lane;
+  let routeIndex = startRouteIndex;
+  let routeComplete = false;
   if (fromNode < 0 || toNode < 0 || fromNode >= graph.nodes.length || toNode >= graph.nodes.length) {
-    return { cursor, lane, distance: 0 };
+    return { cursor, lane, distance: 0, routeIndex, routeComplete };
+  }
+  if (routeNodes && routeNodes.length < 2) {
+    return { cursor, lane, distance: 0, routeIndex, routeComplete };
+  }
+  if (routeNodes && (routeNodes[routeIndex] !== fromNode || routeNodes[routeIndex + 1] !== toNode)) {
+    const matchingIndex = routeNodes.findIndex((node, index) => node === fromNode && routeNodes[index + 1] === toNode);
+    if (matchingIndex < 0) return { cursor, lane, distance: 0, routeIndex, routeComplete };
+    routeIndex = matchingIndex;
   }
   let remaining = Math.max(0, distance);
   let travelled = 0;
@@ -234,6 +248,21 @@ export function advancePathCursor(
     remaining = Math.max(0, remaining - available);
     const previousNode = fromNode;
     const currentNode = toNode;
+    if (routeNodes) {
+      if (routeIndex >= routeNodes.length - 2) {
+        routeComplete = true;
+        progress = length;
+        remaining = 0;
+        break;
+      }
+      const nextNode = routeNodes[routeIndex + 2];
+      turnBlendIn = Math.abs(signedTurnAngle(graph, previousNode, currentNode, nextNode)) > TURN_THRESHOLD;
+      fromNode = currentNode;
+      toNode = nextNode;
+      routeIndex += 1;
+      progress = 0;
+      continue;
+    }
     const next = chooseNextEdge(graph, previousNode, currentNode, activeLane, pathField);
     if (!next) {
       remaining = 0;
@@ -250,6 +279,8 @@ export function advancePathCursor(
     cursor: { fromNode, toNode, progress, turnBlendIn },
     lane: activeLane,
     distance: travelled,
+    routeIndex,
+    routeComplete,
   };
 }
 
@@ -259,7 +290,9 @@ export function getPathPose(
   pathField: CampusPathField,
   cursor: PathCursor,
   lanePosition: number,
-  lane: PathLane
+  lane: PathLane,
+  routeNodes?: number[],
+  routeIndex = 0
 ): PathPose | null {
   if (
     cursor.fromNode < 0 || cursor.toNode < 0 ||
@@ -281,7 +314,20 @@ export function getPathPose(
   const t = progress / length;
   const centerX = ax + dx * t;
   const centerZ = az + dz * t;
-  const next = chooseNextEdge(graph, cursor.fromNode, cursor.toNode, lane, pathField);
+  const nextRouteNode = routeNodes
+    ? routeIndex < routeNodes.length - 2
+      ? routeNodes[routeIndex + 2]
+      : routeNodes[0] === routeNodes[routeNodes.length - 1] ? routeNodes[1] : undefined
+    : undefined;
+  const next = routeNodes
+    ? nextRouteNode === undefined
+      ? null
+      : {
+          toNode: nextRouteNode,
+          turnBlendIn: Math.abs(signedTurnAngle(graph, cursor.fromNode, cursor.toNode, nextRouteNode)) > TURN_THRESHOLD,
+          resetLane: false,
+        }
+    : chooseNextEdge(graph, cursor.fromNode, cursor.toNode, lane, pathField);
   const turnOut = Boolean(next?.turnBlendIn);
   const fadeIn = cursor.turnBlendIn ? smoothStep(progress / TURN_BLEND_METRES) : 1;
   const fadeOut = turnOut ? smoothStep((length - progress) / TURN_BLEND_METRES) : 1;
