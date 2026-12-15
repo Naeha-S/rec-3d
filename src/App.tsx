@@ -20,6 +20,8 @@ import {
   Sun,
   Trophy,
   UserRound,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
@@ -31,13 +33,19 @@ import { CampusMap } from './CampusMap';
 import { GameWorld } from './game/GameWorld';
 import { advancePathCursor, findPathStart, getPathPose } from './game/pathMovement';
 import {
-  CHUNK_SIZE,
-  generateProceduralChunk,
-  isHazardActive,
-  type ChunkObstacle,
-  type PickupKind,
-  type ObstacleKind,
-} from './game/procedural';
+  buildCircuitSet,
+  buildOpeningRoute,
+  chooseNextCircuitIndex,
+  chooseStartingCircuitIndex,
+  findRouteEdgeIndex,
+  getCircuitHazards,
+  getCircuitLandmarkState,
+  getCircuitPickups,
+  type CircuitRoute,
+  type CircuitSet,
+} from './game/circuits';
+import { setBackgroundMusic, stopBackgroundMusic } from './game/music';
+import { type PickupKind, type ObstacleKind } from './game/procedural';
 import {
   JUMP_DURATION,
   RUN_MAX_SPEED,
@@ -56,7 +64,6 @@ import {
 import {
   buildCampusPathField,
   buildWorldCollisionField,
-  findNextLandmark,
   getRunnerStart,
   isCampusPathMoveClear,
   isWorldPositionClear,
@@ -72,8 +79,7 @@ const PROFILE_KEY = 'rec-run-profile-v1';
 const BEST_KEY = 'rec-run-best-v1';
 const BUTTONS_KEY = 'rec-run-visible-controls-v1';
 const DEFAULT_START: RunnerStart = { x: -132, z: -195, heading: 2.34 };
-const SPEED_RAMP_PER_METRE = 0.017;
-const MAX_PROCEDURAL_NEIGHBOURHOOD = 1;
+const SPEED_RAMP_PER_METRE = 0.02;
 const PICKUP_RADIUS = 1.42;
 const LANE_SHIFT_SPEED = 5.5;
 
@@ -124,14 +130,37 @@ function makeRunSeed(): number {
   }
 }
 
+function getActiveRoute(
+  runtime: GameRuntime,
+  circuitSet: CircuitSet,
+  openingRoutes: CircuitRoute[]
+): CircuitRoute {
+  if (runtime.circuitsCompleted === 0) {
+    return openingRoutes[runtime.circuitIndex] ?? circuitSet.circuits[runtime.circuitIndex];
+  }
+  return circuitSet.circuits[runtime.circuitIndex];
+}
+
 function createRuntime(
   start: RunnerStart = DEFAULT_START,
   pathGraph?: PathGraph | null,
-  pathField?: CampusPathField | null
+  pathField?: CampusPathField | null,
+  circuitSet?: CircuitSet | null,
+  openingRoutes: CircuitRoute[] = []
 ): GameRuntime {
+  const runSeed = makeRunSeed();
+  const circuitIndex = circuitSet?.circuits.length
+    ? chooseStartingCircuitIndex(runSeed, circuitSet.circuits.length)
+    : 0;
+  const initialRoute = circuitSet && pathGraph
+    ? openingRoutes[circuitIndex] ?? buildOpeningRoute(pathGraph, circuitSet, circuitIndex)
+    : null;
   const pathStart = pathGraph && pathField
     ? findPathStart(pathGraph, pathField, start.x, start.z, start.heading)
     : null;
+  const routeIndex = initialRoute && pathStart
+    ? Math.max(0, findRouteEdgeIndex(initialRoute, pathStart.cursor.fromNode, pathStart.cursor.toNode))
+    : 0;
   const startX = pathStart?.pose.x ?? start.x;
   const startZ = pathStart?.pose.z ?? start.z;
   return {
@@ -146,6 +175,12 @@ function createRuntime(
     pathLane: 0,
     pathLanePosition: 0,
     pathTurnBlendIn: false,
+    routeIndex,
+    routeDistance: initialRoute && pathStart
+      ? (initialRoute.cumulativeDistances[routeIndex] ?? 0) + pathStart.cursor.progress
+      : 0,
+    circuitIndex,
+    circuitsCompleted: 0,
     runDistance: 0,
     speed: RUN_START_SPEED,
     score: 0,
@@ -157,7 +192,7 @@ function createRuntime(
     scoreBoostUntil: 0,
     speedBoostUntil: 0,
     elapsed: 0,
-    runSeed: makeRunSeed(),
+    runSeed,
     eventToast: '',
     toastQueue: [],
     toastUntil: 0,
@@ -178,6 +213,7 @@ function emptyStats(): RunStats {
     distance: 0,
     score: 0,
     speed: RUN_START_SPEED,
+    circuitName: 'NORTH CIRCUIT',
     careMeter: 100,
     shield: false,
     scoreBoost: false,
@@ -204,24 +240,26 @@ function formatDistance(value: number): string {
   return `${Math.floor(metres).toLocaleString('en-US')} m`;
 }
 
-function cleanLandmarkName(value: string): string {
-  return value.split('·')[0].trim().toUpperCase();
-}
-
-function makeRunStats(runtime: GameRuntime, campus: CampusData, newBest = false): RunStats {
-  const next = findNextLandmark(campus.buildings, runtime.positionX, runtime.positionZ, runtime.heading);
-  const current = campus.buildings.find((building) => building.id === runtime.nearestLandmarkId);
+function makeRunStats(
+  runtime: GameRuntime,
+  newBest = false,
+  circuitSet?: CircuitSet | null,
+  openingRoutes: CircuitRoute[] = []
+): RunStats {
+  const route = circuitSet ? getActiveRoute(runtime, circuitSet, openingRoutes) : null;
+  const landmarkState = route ? getCircuitLandmarkState(route, runtime.routeDistance) : null;
   return {
     distance: runtime.runDistance,
     score: runtime.score,
     speed: runtime.speed,
+    circuitName: route?.name ?? 'REC CIRCUIT',
     careMeter: runtime.careMeter,
     shield: runtime.shield,
     scoreBoost: runtime.scoreBoostUntil > runtime.elapsed,
     speedBoost: runtime.speedBoostUntil > runtime.elapsed,
-    landmark: current ? cleanLandmarkName(current.name) : next?.name ?? 'REC CAMPUS',
-    nextLandmark: next?.name ?? 'REC CAMPUS',
-    nextLandmarkDistance: next?.distance ?? 0,
+    landmark: landmarkState?.current.name ?? 'MAIN SECURITY GATE',
+    nextLandmark: landmarkState?.next.name ?? 'REC CAMPUS',
+    nextLandmarkDistance: landmarkState?.nextDistance ?? 0,
     collected: runtime.collected,
     coins: runtime.coins,
     cleanPasses: runtime.cleanPasses,
@@ -400,11 +438,15 @@ function GameHeader({
   stats,
   onPause,
   onOpenMap,
+  musicEnabled,
+  onToggleMusic,
 }: {
   phase: GamePhase;
   stats: RunStats;
   onPause: () => void;
   onOpenMap: () => void;
+  musicEnabled: boolean;
+  onToggleMusic: () => void;
 }) {
   const playing = phase === 'playing';
   return (
@@ -416,9 +458,14 @@ function GameHeader({
         </div>
         <div className="header-location"><span className="location-dot" /><span>12:30 PM · MIDDAY LIGHT</span><Sun size={14} aria-hidden="true" /></div>
         {!playing && (
-          <button type="button" className="header-action map-action" onClick={onOpenMap} aria-label="Explore 3D campus map" data-no-swipe="true">
-            <MapIcon size={15} strokeWidth={1.8} /><span>EXPLORE 3D MAP</span>
-          </button>
+          <>
+            <button type="button" className={`header-action music-action${musicEnabled ? '' : ' is-muted'}`} onClick={onToggleMusic} aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'} aria-pressed={musicEnabled} data-no-swipe="true">
+              {musicEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}<span>{musicEnabled ? 'MUSIC ON' : 'MUSIC OFF'}</span>
+            </button>
+            <button type="button" className="header-action map-action" onClick={onOpenMap} aria-label="Explore 3D campus map" data-no-swipe="true">
+              <MapIcon size={15} strokeWidth={1.8} /><span>EXPLORE 3D MAP</span>
+            </button>
+          </>
         )}
       </header>
       {playing && (
@@ -442,10 +489,14 @@ function GameHeader({
             </div>
           </div>
           <div className="boost-status" aria-label="Run counters and power-ups">
+            <span className="boost-chip is-route" title={`Selected circuit: ${stats.circuitName}`}><Flag size={12} aria-hidden="true" />{stats.circuitName}</span>
             <span className="boost-chip is-coin" aria-label={`${formatNumber(stats.coins)} campus coins`}><Coins size={13} aria-hidden="true" />{formatNumber(stats.coins)}</span>
             {stats.shield && <span className="boost-chip is-od"><i />OD COVER</span>}
             {stats.scoreBoost && <span className="boost-chip is-club"><i />2× POINTS</span>}
             {stats.speedBoost && <span className="boost-chip is-hack"><i />SPEED BURST</span>}
+            <button type="button" className={`header-action music-action${musicEnabled ? '' : ' is-muted'}`} onClick={onToggleMusic} aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'} aria-pressed={musicEnabled} data-no-swipe="true">
+              {musicEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
             <button type="button" className="header-action pause-action" onClick={onPause} aria-label="Pause run" data-no-swipe="true">
               <Pause size={17} fill="currentColor" /><span>PAUSE</span>
             </button>
@@ -540,6 +591,8 @@ function GameOverlays({
   onOpenMap,
   onAction,
   visibleButtons,
+  musicEnabled,
+  onToggleMusic,
 }: {
   phase: GamePhase;
   stats: RunStats;
@@ -551,16 +604,18 @@ function GameOverlays({
   onOpenMap: () => void;
   onAction: (action: 'left' | 'right' | 'jump' | 'slide') => void;
   visibleButtons: boolean;
+  musicEnabled: boolean;
+  onToggleMusic: () => void;
 }) {
   return (
     <>
       <div className={`scene-tone${phase === 'playing' ? ' is-playing' : ''}`} aria-hidden="true" />
-      <GameHeader phase={phase} stats={stats} onPause={onPause} onOpenMap={onOpenMap} />
+      <GameHeader phase={phase} stats={stats} onPause={onPause} onOpenMap={onOpenMap} musicEnabled={musicEnabled} onToggleMusic={onToggleMusic} />
       {phase === 'playing' && (
         <>
           {stats.toast && <div className={`event-toast${stats.hitFlash ? ' is-hit' : ''}`} role="status"><span className="event-toast-icon">!</span><strong>{stats.toast}</strong><span className="event-toast-spark">✦</span></div>}
           {visibleButtons && <TouchControls onAction={onAction} />}
-          <div className="landmark-cue" aria-label={`Next campus landmark: ${stats.nextLandmark}, ${formatDistance(stats.nextLandmarkDistance)} ahead`}>
+          <div className="landmark-cue" aria-label={`Next ${stats.circuitName.toLowerCase()} landmark: ${stats.nextLandmark}, ${formatDistance(stats.nextLandmarkDistance)} ahead`}>
             <span className="landmark-cue-icon"><MapPin size={16} aria-hidden="true" /></span>
             <span className="landmark-cue-copy"><small>UP NEXT</small><strong>{stats.nextLandmark}</strong><em>{formatDistance(stats.nextLandmarkDistance)} AHEAD</em></span>
             <ArrowRight className="landmark-cue-arrow" size={17} aria-hidden="true" />
@@ -587,6 +642,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   const [stats, setStats] = useState<RunStats>(emptyStats());
   const [showHowTo, setShowHowTo] = useState(false);
   const [best, setBest] = useState<BestRun>(readBest);
+  const [musicEnabled, setMusicEnabled] = useState(true);
 
   const phaseRef = useRef<GamePhase>('intro');
   const runtimeRef = useRef<GameRuntime>(createRuntime());
@@ -605,6 +661,16 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   const pathGraph = useMemo<PathGraph | null>(
     () => campus ? buildPathGraph(campus) : null,
     [campus]
+  );
+  const circuitSet = useMemo<CircuitSet | null>(
+    () => campus && pathGraph ? buildCircuitSet(campus, pathGraph) : null,
+    [campus, pathGraph]
+  );
+  const openingRoutes = useMemo<CircuitRoute[]>(
+    () => circuitSet && pathGraph
+      ? circuitSet.circuits.map((_, index) => buildOpeningRoute(pathGraph, circuitSet, index))
+      : [],
+    [circuitSet, pathGraph]
   );
   const profile = useMemo<RunnerProfile | null>(
     () => gender && year ? { gender, year } : null,
@@ -639,6 +705,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   }, []);
 
   useEffect(() => { triggerLoad(); }, [triggerLoad]);
+  useEffect(() => () => { stopBackgroundMusic(); }, []);
   useEffect(() => {
     bestRef.current = best;
     try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch { /* Bests are an enhancement, never a blocker. */ }
@@ -651,16 +718,22 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     try { localStorage.setItem(BUTTONS_KEY, String(visibleButtons)); } catch { /* Setting remains in memory. */ }
   }, [visibleButtons]);
   useEffect(() => {
-    if (campus && pathGraph && campusPathField) {
-      runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField);
+    if (campus && pathGraph && campusPathField && circuitSet) {
+      runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
       setStats(emptyStats());
     }
-  }, [campus, startPose, pathGraph, campusPathField]);
+  }, [campus, startPose, pathGraph, campusPathField, circuitSet, openingRoutes]);
 
   const setGamePhase = useCallback((next: GamePhase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
+
+  const toggleMusic = useCallback(() => {
+    const next = !musicEnabled;
+    setMusicEnabled(next);
+    void setBackgroundMusic(next);
+  }, [musicEnabled]);
 
   const performAction = useCallback((action: 'left' | 'right' | 'jump' | 'slide') => {
     if (phaseRef.current !== 'playing') return false;
@@ -680,27 +753,29 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   }, []);
 
   const startRun = useCallback(() => {
-    if (!profile || !campus) return;
-    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField);
-    setStats(makeRunStats(runtimeRef.current, campus));
+    if (!profile || !campus || !circuitSet) return;
+    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
+    setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes));
     setShowHowTo(!visibleButtons);
+    if (musicEnabled) void setBackgroundMusic(true);
     setGamePhase('playing');
-  }, [profile, campus, startPose, pathGraph, campusPathField, visibleButtons, setGamePhase]);
+  }, [profile, campus, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, visibleButtons, musicEnabled, setGamePhase]);
 
   const resetToSetup = useCallback(() => {
-    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField);
+    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
     setStats(emptyStats());
     setShowHowTo(false);
     setGamePhase('intro');
-  }, [startPose, pathGraph, campusPathField, setGamePhase]);
+  }, [startPose, pathGraph, campusPathField, circuitSet, openingRoutes, setGamePhase]);
 
   const resetRun = useCallback(() => {
-    if (!campus || !profile) return;
-    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField);
-    setStats(makeRunStats(runtimeRef.current, campus));
+    if (!campus || !profile || !circuitSet) return;
+    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
+    setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes));
     setShowHowTo(!visibleButtons);
+    if (musicEnabled) void setBackgroundMusic(true);
     setGamePhase('playing');
-  }, [campus, profile, startPose, pathGraph, campusPathField, visibleButtons, setGamePhase]);
+  }, [campus, profile, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, visibleButtons, musicEnabled, setGamePhase]);
 
   const pauseRun = useCallback(() => {
     if (phaseRef.current === 'playing') setGamePhase('paused');
@@ -711,7 +786,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   }, [setGamePhase]);
 
   useEffect(() => {
-    if (!campus || !collisionField || !campusPathField || !pathGraph) return;
+    if (!campus || !collisionField || !campusPathField || !pathGraph || !circuitSet || openingRoutes.length === 0) return;
     let raf = 0;
     let previous = performance.now();
     let lastHud = 0;
@@ -728,16 +803,16 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
         return { id: 'campus-path-edge', kind: null as ObstacleKind | null };
       }
       if (!isWorldPositionClear(x, z, collisionField)) return { id: 'campus-wall', kind: null as ObstacleKind | null };
-      const cx = Math.floor(x / CHUNK_SIZE);
-      const cz = Math.floor(z / CHUNK_SIZE);
-      const candidateObstacles: ChunkObstacle[] = [];
-      for (let dx = -MAX_PROCEDURAL_NEIGHBOURHOOD; dx <= MAX_PROCEDURAL_NEIGHBOURHOOD; dx += 1) {
-        for (let dz = -MAX_PROCEDURAL_NEIGHBOURHOOD; dz <= MAX_PROCEDURAL_NEIGHBOURHOOD; dz += 1) {
-          candidateObstacles.push(...generateProceduralChunk(state.runSeed, cx + dx, cz + dz).obstacles);
-        }
-      }
+      const route = getActiveRoute(state, circuitSet, openingRoutes);
+      const candidateObstacles = getCircuitHazards(
+        state.runSeed,
+        route,
+        pathGraph,
+        campusPathField,
+        state.circuitsCompleted
+      );
       for (const obstacle of candidateObstacles) {
-        if (!isHazardActive(obstacle, state.runDistance) || state.skippedHazards.has(obstacle.id)) continue;
+        if (state.skippedHazards.has(obstacle.id)) continue;
         if (state.runDistance < START_WARMUP_METRES && Math.hypot(obstacle.x - startPose.x, obstacle.z - startPose.z) < 35) continue;
         const dx = x - obstacle.x;
         const dz = z - obstacle.z;
@@ -759,19 +834,19 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     };
 
     const collectNearbyPickups = (state: GameRuntime) => {
-      const cx = Math.floor(state.positionX / CHUNK_SIZE);
-      const cz = Math.floor(state.positionZ / CHUNK_SIZE);
-      for (let dx = -1; dx <= 1; dx += 1) {
-        for (let dz = -1; dz <= 1; dz += 1) {
-          const chunk = generateProceduralChunk(state.runSeed, cx + dx, cz + dz);
-          for (const pickup of chunk.pickups) {
-            if (state.collectedPickups.has(pickup.id)) continue;
-            if (state.runDistance < START_WARMUP_METRES && Math.hypot(pickup.x - startPose.x, pickup.z - startPose.z) < 35) continue;
-            if (Math.hypot(state.positionX - pickup.x, state.positionZ - pickup.z) > PICKUP_RADIUS) continue;
-            state.collectedPickups.add(pickup.id);
-            collectPickup(state, pickup.kind);
-          }
-        }
+      const route = getActiveRoute(state, circuitSet, openingRoutes);
+      const pickups = getCircuitPickups(
+        state.runSeed,
+        route,
+        pathGraph,
+        campusPathField,
+        state.circuitsCompleted
+      );
+      for (const pickup of pickups) {
+        if (state.collectedPickups.has(pickup.id)) continue;
+        if (Math.hypot(state.positionX - pickup.x, state.positionZ - pickup.z) > PICKUP_RADIUS) continue;
+        state.collectedPickups.add(pickup.id);
+        collectPickup(state, pickup.kind);
       }
     };
 
@@ -812,6 +887,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 
         const oldX = runtime.positionX;
         const oldZ = runtime.positionZ;
+        const activeRoute = getActiveRoute(runtime, circuitSet, openingRoutes);
         const oldCursor = {
           fromNode: runtime.pathFromNode,
           toNode: runtime.pathToNode,
@@ -823,7 +899,9 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           campusPathField,
           oldCursor,
           runtime.pathLane,
-          runtime.speed * dt
+          runtime.speed * dt,
+          activeRoute.nodeIndices,
+          runtime.routeIndex
         );
         const candidateLane = cursorAdvance.lane;
         const candidateLanePosition = moveToward(
@@ -836,7 +914,9 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           campusPathField,
           cursorAdvance.cursor,
           candidateLanePosition,
-          candidateLane
+          candidateLane,
+          activeRoute.nodeIndices,
+          cursorAdvance.routeIndex
         );
         let travelled = 0;
         let candidateWall: { id: string; kind: ObstacleKind | null } | null = null;
@@ -849,6 +929,8 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             runtime.pathToNode = cursorAdvance.cursor.toNode;
             runtime.pathProgress = cursorAdvance.cursor.progress;
             runtime.pathTurnBlendIn = cursorAdvance.cursor.turnBlendIn;
+            runtime.routeIndex = cursorAdvance.routeIndex;
+            runtime.routeDistance += cursorAdvance.distance;
             runtime.pathLane = candidateLane;
             runtime.pathLanePosition = candidateLanePosition;
             runtime.positionX = targetPose.x;
@@ -873,7 +955,9 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             campusPathField,
             oldCursor,
             laneOnlyPosition,
-            runtime.pathLane
+            runtime.pathLane,
+            activeRoute.nodeIndices,
+            runtime.routeIndex
           );
           if (laneOnlyPose && !canMoveTo(laneOnlyPose.x, laneOnlyPose.z, runtime, now, oldX, oldZ)) {
             runtime.pathLanePosition = laneOnlyPosition;
@@ -883,39 +967,53 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           }
         }
 
+        if (moved && cursorAdvance.routeComplete) {
+          runtime.circuitsCompleted += 1;
+          runtime.circuitIndex = chooseNextCircuitIndex(
+            runtime.runSeed,
+            runtime.circuitIndex,
+            runtime.circuitsCompleted,
+            circuitSet.circuits.length
+          );
+          const nextCircuit = circuitSet.circuits[runtime.circuitIndex];
+          runtime.routeIndex = 0;
+          runtime.routeDistance = 0;
+          runtime.pathFromNode = nextCircuit.nodeIndices[0];
+          runtime.pathToNode = nextCircuit.nodeIndices[1];
+          runtime.pathProgress = 0;
+          runtime.pathTurnBlendIn = nextCircuit.turnBlendIns[0];
+          runtime.pathLane = 0;
+          runtime.pathLanePosition = 0;
+          const nextPose = getPathPose(
+            pathGraph,
+            campusPathField,
+            { fromNode: runtime.pathFromNode, toNode: runtime.pathToNode, progress: 0, turnBlendIn: runtime.pathTurnBlendIn },
+            0,
+            0,
+            nextCircuit.nodeIndices,
+            0
+          );
+          if (nextPose) {
+            runtime.positionX = nextPose.x;
+            runtime.positionZ = nextPose.z;
+            runtime.heading = nextPose.heading;
+          }
+          queueToast(runtime, `${nextCircuit.name} · NEW CIRCUIT`);
+        }
+
         runtime.runDistance += travelled;
-        const fx = Math.sin(runtime.heading);
-        const fz = -Math.cos(runtime.heading);
         const multiplier = runtime.scoreBoostUntil > runtime.elapsed ? 2 : 1;
         runtime.score += travelled * (7.2 + runtime.speed * 0.22) * multiplier;
 
-        // As the density/variety tiers unlock, a nearby hazard is skipped rather than popped in inside reaction distance.
-        const lookX = Math.floor(runtime.positionX / CHUNK_SIZE);
-        const lookZ = Math.floor(runtime.positionZ / CHUNK_SIZE);
-        for (let dx = -MAX_PROCEDURAL_NEIGHBOURHOOD; dx <= MAX_PROCEDURAL_NEIGHBOURHOOD; dx += 1) {
-          for (let dz = -MAX_PROCEDURAL_NEIGHBOURHOOD; dz <= MAX_PROCEDURAL_NEIGHBOURHOOD; dz += 1) {
-            for (const hazard of generateProceduralChunk(runtime.runSeed, lookX + dx, lookZ + dz).obstacles) {
-              if (!isHazardActive(hazard, runtime.runDistance) || runtime.skippedHazards.has(hazard.id)) continue;
-              const leavingWarmup = runtime.runDistance < START_WARMUP_METRES + 20 &&
-                runtime.runDistance >= START_WARMUP_METRES &&
-                Math.hypot(hazard.x - startPose.x, hazard.z - startPose.z) < 35;
-              if (hazard.unlockDistance <= 0 && !leavingWarmup) continue;
-              const rx = hazard.x - runtime.positionX;
-              const rz = hazard.z - runtime.positionZ;
-              const ahead = rx * fx + rz * fz;
-              const lateral = Math.abs(rx * Math.cos(runtime.heading) + rz * Math.sin(runtime.heading));
-              if (ahead > 0 && ahead < 27 && lateral < 12) runtime.skippedHazards.add(hazard.id);
-            }
-          }
-        }
-
         collectNearbyPickups(runtime);
-        const landmark = findNextLandmark(campus.buildings, runtime.positionX, runtime.positionZ, runtime.heading);
-        if (landmark) {
-          runtime.nearestLandmarkId = landmark.id;
-          if (landmark.distance < 34 && runtime.lastLandmarkCallout !== landmark.id) {
-            runtime.lastLandmarkCallout = landmark.id;
-            queueToast(runtime, `${landmark.name} · ${Math.round(landmark.distance)} M AHEAD`);
+        const landmarkRoute = getActiveRoute(runtime, circuitSet, openingRoutes);
+        const landmarkState = getCircuitLandmarkState(landmarkRoute, runtime.routeDistance);
+        if (landmarkState) {
+          runtime.nearestLandmarkId = landmarkState.current.id;
+          const calloutKey = `${landmarkRoute.id}:${runtime.circuitsCompleted}:${landmarkState.next.id}`;
+          if (landmarkState.nextDistance < 34 && runtime.lastLandmarkCallout !== calloutKey) {
+            runtime.lastLandmarkCallout = calloutKey;
+            queueToast(runtime, `${landmarkState.next.name} · ${Math.round(landmarkState.nextDistance)} M AHEAD`);
           }
         }
         tickToast(runtime);
@@ -929,13 +1027,13 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           const newBest = nextBest.score > previousBest.score || nextBest.distance > previousBest.distance;
           bestRef.current = nextBest;
           setBest(nextBest);
-          setStats(makeRunStats(runtime, campus, newBest));
+          setStats(makeRunStats(runtime, newBest, circuitSet, openingRoutes));
           setGamePhase('caught');
           setShowHowTo(false);
         }
         if (phaseRef.current === 'playing' && now - lastHud > 90) {
           lastHud = now;
-          setStats(makeRunStats(runtime, campus));
+          setStats(makeRunStats(runtime, false, circuitSet, openingRoutes));
         }
       }
 
@@ -944,7 +1042,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [campus, collisionField, campusPathField, pathGraph, startPose, setGamePhase]);
+  }, [campus, collisionField, campusPathField, pathGraph, circuitSet, openingRoutes, startPose, setGamePhase]);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -1014,22 +1112,41 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   if (!campus || loadError) {
     return (
       <main className="runner-loading">
+        <div className="loading-orbit loading-orbit-one" aria-hidden="true" />
+        <div className="loading-orbit loading-orbit-two" aria-hidden="true" />
         <div className="loading-card">
-          <div className="brand-lockup loading-brand"><span className="brand-monogram">R</span><span className="brand-name-block"><strong>REC RUN</strong><small>RAJALAKSHMI ENGINEERING COLLEGE</small></span></div>
+          <div className="loading-brand-row">
+            <div className="brand-lockup loading-brand"><span className="brand-monogram">R</span><span className="brand-name-block"><strong>REC RUN</strong><small>RAJALAKSHMI ENGINEERING COLLEGE</small></span></div>
+            <span className="loading-bib">01 · REC</span>
+          </div>
+          <div className="loading-runner-stage" aria-hidden="true">
+            <svg className="loading-runner-mark" viewBox="0 0 150 126" role="presentation">
+              <path className="loading-speed-line" d="M12 91h28M3 103h31M18 78h21" />
+              <circle cx="91" cy="20" r="9" className="loading-runner-head" />
+              <path d="M87 34 74 57l18 11 16-20" className="loading-runner-body" />
+              <path d="m78 43-19 6-12 16M99 43l17 8 10 16" className="loading-runner-limb loading-runner-arm" />
+              <path d="m82 66-20 18 15 11 19-16M91 68l18 16-8 20-17 8" className="loading-runner-limb loading-runner-leg" />
+              <path d="m72 95-15 1M84 112l-15 3" className="loading-runner-shoe" />
+              <path d="M45 115h86" className="loading-ground-line" />
+              <path d="M18 116h16" className="loading-dash" />
+            </svg>
+            <div className="loading-runner-caption"><small>ON YOUR MARK</small><strong>THE GATE IS OPEN.</strong></div>
+            <span className="loading-route-seal"><i /> CAMPUS RUN / 3 CIRCUITS</span>
+          </div>
           {loadError ? (
             <>
               <p className="loading-kicker">CAMPUS DATA NOT READY</p>
-              <h1>Could not open the grounds.</h1>
+              <h1>Could not open<br /><em>the grounds.</em></h1>
               <p className="loading-message">{loadError.message}</p>
               <button className="start-button loading-retry" type="button" onClick={triggerLoad}><span>TRY AGAIN</span><RotateCcw size={17} /></button>
             </>
           ) : (
             <>
-              <p className="loading-kicker">REC / THANDALAM</p>
+              <p className="loading-kicker">REC / THANDALAM · {Math.round(loadProgress * 100)}%</p>
               <h1>Opening the<br /><em>campus gates.</em></h1>
               <p className="loading-message">{loadStage}</p>
               <div className="loading-progress"><i style={{ width: `${Math.round(loadProgress * 100)}%` }} /></div>
-              <span className="loading-percent">{Math.round(loadProgress * 100)}% · TERRAIN + BUILDING DATA</span>
+              <span className="loading-percent">TERRAIN + BUILDING DATA · ROUTE READY SOON</span>
             </>
           )}
         </div>
@@ -1045,7 +1162,18 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
       onPointerCancel={() => { pointerStartRef.current = null; }}
     >
       <div className="runner-world">
-        <GameWorld campus={campus} lighting={lighting} runtime={runtimeRef} phase={phase} profile={previewProfile} collisionField={collisionField!} />
+        <GameWorld
+          campus={campus}
+          lighting={lighting}
+          runtime={runtimeRef}
+          phase={phase}
+          profile={previewProfile}
+          collisionField={collisionField!}
+          campusPathField={campusPathField!}
+          pathGraph={pathGraph!}
+          circuitSet={circuitSet!}
+          openingRoutes={openingRoutes}
+        />
       </div>
       <GameOverlays
         phase={phase}
@@ -1058,6 +1186,8 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
         onOpenMap={onOpenMap}
         onAction={performAction}
         visibleButtons={visibleButtons}
+        musicEnabled={musicEnabled}
+        onToggleMusic={toggleMusic}
       />
       {phase === 'intro' && (
         <>
@@ -1065,7 +1195,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             <span className="landing-hero-kicker"><i /> THE LAST BELL JUST RANG</span>
             <h1 className="landing-wordmark"><span>REC</span><em>RUN</em></h1>
             <p className="landing-slogan"><strong>FIND A NEW LINE.</strong><br />KEEP STUDENT CARE BEHIND YOU.</p>
-            <span className="landing-route-sticker"><Sparkles size={13} aria-hidden="true" /> PATH NETWORK · REC CAMPUS</span>
+            <span className="landing-route-sticker"><Sparkles size={13} aria-hidden="true" /> 3 FIXED CIRCUITS · REC CAMPUS</span>
           </section>
           <SetupPanel
             gender={gender}
@@ -1092,12 +1222,20 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 }
 
 export function App() {
-  const [view, setView] = useState<'run' | 'map'>('run');
+  const [view, setView] = useState<'run' | 'map'>('map');
   if (view === 'map') {
     return (
       <div className="map-view-shell">
         <CampusMap />
-        <button className="map-return-button" type="button" onClick={() => setView('run')}><ArrowLeft size={15} /> BACK TO REC RUN</button>
+        <button
+          className="map-game-button"
+          type="button"
+          onClick={() => setView('run')}
+          aria-label="Play REC Run"
+        >
+          <Play size={13} fill="currentColor" aria-hidden="true" />
+          <span>PLAY REC RUN</span>
+        </button>
       </div>
     );
   }

@@ -3,6 +3,8 @@ name: Deploy REC 3D to GitHub Pages
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -28,10 +30,16 @@ jobs:
           cache: "npm"
 
       - name: Setup Pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Verify fixed-circuit gameplay fairness
+        run: npm run fairness
 
       - name: Build static bundle for GitHub Pages
         env:
@@ -43,11 +51,13 @@ jobs:
         run: node scripts/check-budget.mjs
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
