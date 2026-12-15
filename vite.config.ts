@@ -4,11 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 
 /**
  * Single static base-path constant (PLAN.md §5.1 & §7).
- * Set GITHUB_PAGES=true (used automatically in .github/workflows/deploy.yml)
- * or change PAGES_BASE below when publishing under a subpath.
+ * Set GITHUB_PAGES=true when publishing to a GitHub Pages project subpath.
+ * Vercel deployments always use the domain root, even if that variable is present.
  */
 export const PAGES_BASE = process.env.PAGES_BASE || '/rec-3d/';
-export const BASE_PATH = process.env.GITHUB_PAGES === 'true' ? PAGES_BASE : '/';
+const isVercelBuild = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+export const BASE_PATH = process.env.GITHUB_PAGES === 'true' && !isVercelBuild ? PAGES_BASE : '/';
 
 export default defineConfig({
   base: BASE_PATH,
