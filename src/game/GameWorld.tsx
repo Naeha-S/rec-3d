@@ -56,10 +56,10 @@ const OBSTACLE_VISUAL_KINDS: ObstacleVisualKind[] = OBSTACLE_KINDS.filter(
   (kind): kind is ObstacleVisualKind => kind !== 'crate'
 );
 const PICKUP_COLORS: Record<PickupKind, string> = {
-  coin: '#d3a43b',
-  od: '#9b6137',
-  club: '#c85a38',
-  hackathon: '#4d7d72',
+  coin: '#ffc94d',
+  od: '#72e4ff',
+  club: '#ff70c4',
+  hackathon: '#78f1a0',
 };
 
 const noopBuilding = () => {};
@@ -327,7 +327,7 @@ function ProceduralWorld({
   return (
     <group name="infinite-procedural-chunks">
       <instancedMesh ref={groundRef} args={[geos.ground, undefined, MAX_CELLS]} frustumCulled={false}>
-        <meshStandardMaterial color="#82a879" roughness={0.97} />
+        <meshStandardMaterial color="#6f9166" roughness={0.97} />
       </instancedMesh>
       <instancedMesh ref={roadRef} args={[geos.road, undefined, MAX_CELLS * 2]} frustumCulled={false}>
         <meshStandardMaterial color="#72777a" roughness={0.94} />
@@ -360,7 +360,7 @@ function ProceduralWorld({
         <meshStandardMaterial color="#ec743c" roughness={0.88} />
       </instancedMesh>
       <instancedMesh ref={pickupRef} args={[geos.pickup, undefined, MAX_CELLS]} frustumCulled={false}>
-        <meshStandardMaterial color="#ffffff" vertexColors metalness={0.12} roughness={0.46} emissive="#6d4b16" emissiveIntensity={0.13} />
+        <meshStandardMaterial color="#ffffff" vertexColors metalness={0.04} roughness={0.34} emissive="#000000" emissiveIntensity={0} />
       </instancedMesh>
     </group>
   );
@@ -381,6 +381,11 @@ function FollowCamera({
   const clearPosition = useMemo(() => new THREE.Vector3(), []);
   const candidate = useMemo(() => new THREE.Vector3(), []);
   const playerPosition = useMemo(() => new THREE.Vector3(), []);
+  const previousLanePosition = useRef(0);
+  const laneRoll = useRef(0);
+  const lookQuaternion = useMemo(() => new THREE.Quaternion(), []);
+  const rollQuaternion = useMemo(() => new THREE.Quaternion(), []);
+  const localForward = useMemo(() => new THREE.Vector3(0, 0, 1), []);
 
   useFrame((_, delta) => {
     const state = runtime.current;
@@ -388,15 +393,15 @@ function FollowCamera({
     const fz = -Math.cos(state.heading);
     const y = sampleWorldHeight(campus, state.positionX, state.positionZ);
     const desiredLook = new THREE.Vector3(
-      state.positionX + fx * 8,
+      state.positionX + fx * 12,
       y + 1.15,
-      state.positionZ + fz * 8
+      state.positionZ + fz * 12
     );
-    const baseBack = 12.5;
+    const baseBack = 9;
     const cameraOptions = [
-      { back: baseBack, height: 5.3 },
-      { back: 10.5, height: 6.8 },
-      { back: 8.5, height: 8.2 },
+      { back: baseBack, height: 4.2 },
+      { back: 8, height: 5.3 },
+      { back: 6.8, height: 6.4 },
     ];
     let foundClear = false;
     for (const option of cameraOptions) {
@@ -421,7 +426,7 @@ function FollowCamera({
       }
     }
     if (!foundClear) {
-      candidate.set(state.positionX - fx * 5, y + 12.5, state.positionZ - fz * 5);
+      candidate.set(state.positionX - fx * 4.8, y + 8.6, state.positionZ - fz * 4.8);
     }
     if (!initialized.current) {
       camera.position.copy(candidate);
@@ -434,6 +439,31 @@ function FollowCamera({
     camera.position.lerp(candidate, positionBlend);
     lookTarget.current.lerp(desiredLook, lookBlend);
     camera.lookAt(lookTarget.current);
+    // Preserve the exact look-at orientation, then apply roll around the
+    // camera's local forward axis. Overwriting Euler.z corrupts the view yaw.
+    lookQuaternion.copy(camera.quaternion);
+
+    // Speed FOV kick (48° cruising → 56° at cap) with a small collision dip.
+    const speedRatio = THREE.MathUtils.clamp((state.speed - 11.5) / (23 - 11.5), 0, 1);
+    const hitDip = state.hitFlashUntil > performance.now() ? 1.5 : 0;
+    const perspective = camera as THREE.PerspectiveCamera;
+    const desiredFov = 48 + speedRatio * 8 - hitDip;
+    const fovBlend = reducedMotion ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 5.5);
+    const nextFov = THREE.MathUtils.lerp(perspective.fov, desiredFov, fovBlend);
+    if (Math.abs(nextFov - perspective.fov) > 0.015) {
+      perspective.fov = nextFov;
+      perspective.updateProjectionMatrix();
+    }
+
+    // A quick, capped camera roll echoes the player's lane transition; it
+    // settles back to zero rather than holding a tilt while occupying a lane.
+    const safeDt = Math.max(0.001, Math.min(delta, 0.05));
+    const laneVelocity = (state.pathLanePosition - previousLanePosition.current) / safeDt;
+    previousLanePosition.current = state.pathLanePosition;
+    const targetRoll = THREE.MathUtils.clamp(-laneVelocity * 0.008, -0.035, 0.035);
+    laneRoll.current = THREE.MathUtils.damp(laneRoll.current, targetRoll, 9, safeDt);
+    rollQuaternion.setFromAxisAngle(localForward, laneRoll.current);
+    camera.quaternion.copy(lookQuaternion).multiply(rollQuaternion);
   });
   return null;
 }
@@ -490,7 +520,7 @@ function GameWorldComponent({
       <FrameTimeMonitor onLowQuality={() => setLowQuality(true)} />
       <Sky lighting={lighting} shadowsEnabled={false} />
       <Ground elevation={campus.elevation} areas={campus.areas} paths={campus.paths} receiveShadow={false} />
-      <Paths paths={campus.paths} elevation={campus.elevation} route={null} />
+      <Paths paths={campus.paths} elevation={campus.elevation} route={null} laneGrammar />
       <Buildings
         buildings={campus.buildings}
         elevation={campus.elevation}
@@ -513,8 +543,8 @@ function GameWorldComponent({
       <Lamps lamps={campus.lamps} elevation={campus.elevation} nightFactor={0} lowQuality />
       <CampusProps items={campus.props} elevation={campus.elevation} castShadow={false} />
       <ProceduralWorld campus={campus} runtime={runtime} campusPathField={campusPathField} pathGraph={pathGraph} circuitSet={circuitSet} openingRoutes={openingRoutes} />
-      <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} />
-      <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} chaser />
+      <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} lowQuality={lowQuality} />
+      <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} chaser lowQuality={lowQuality} />
       {!lowQuality && <PostFX effectiveQuality="medium" nightFactor={lighting.nightFactor} />}
       <FollowCamera campus={campus} runtime={runtime} collisionField={collisionField} />
     </Canvas>

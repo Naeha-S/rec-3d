@@ -1,9 +1,24 @@
-const CACHE_NAME = 'rec-campus-run-v4';
+const CACHE_NAME = 'rec-campus-run-v5';
+const CORE_ASSETS = ['./', './campus.json', './favicon.svg'];
+const OPTIONAL_CHARACTER_ASSETS = ['./characters/student-f.glb', './characters/student-m.glb'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './campus.json', './favicon.svg']))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(CORE_ASSETS);
+      // Character files are optional during development. Cache whichever GLBs
+      // are present without allowing a missing model to fail SW installation.
+      await Promise.all(OPTIONAL_CHARACTER_ASSETS.map(async (path) => {
+        try {
+          const request = new Request(new URL(path, self.registration.scope));
+          const response = await fetch(request);
+          if (response.ok) await cache.put(request, response);
+        } catch {
+          // Offline, absent, or not yet generated: RunnerAvatar uses primitives.
+        }
+      }));
+    })
   );
 });
 

@@ -7,10 +7,11 @@ interface PathsProps {
   paths: CampusPath[];
   elevation: ElevationData;
   route: RouteResult | null;
+  laneGrammar?: boolean;
 }
 
 const PATH_COLORS: Record<PathKind, string> = {
-  road: '#67707a',
+  road: '#5c6166',
   service: '#858d95',
   cobblestone: '#8c8880',
   footway: '#b7b0a2',
@@ -29,8 +30,10 @@ function buildRibbonMesh(
   subdivideStepM = 3.5
 ): THREE.BufferGeometry {
   const verts: number[] = [];
+  const uvs: number[] = [];
 
   for (const line of polylines) {
+    let lineDistance = 0;
     const hw = line.width * 0.5;
     const pts = line.points;
 
@@ -66,7 +69,11 @@ function buildRibbonMesh(
 
         verts.push(l0x, yl0, l0z, r1x, yr1, r1z, r0x, yr0, r0z);
         verts.push(l0x, yl0, l0z, l1x, yl1, l1z, r1x, yr1, r1z);
+        const d0 = lineDistance + t0 * segLen;
+        const d1 = lineDistance + t1 * segLen;
+        uvs.push(0, d0, 1, d1, 1, d0, 0, d0, 0, d1, 1, d1);
       }
+      lineDistance += segLen;
     }
 
     const capSegs = 6;
@@ -83,12 +90,14 @@ function buildRibbonMesh(
         const y0 = sampleElevation(elevation, x0, z0) + line.liftY + 0.004;
         const y1 = sampleElevation(elevation, x1, z1) + line.liftY + 0.004;
         verts.push(cx, yc, cz, x1, y1, z1, x0, y0, z0);
+        uvs.push(0.5, 0, 0.5, 0, 0.5, 0);
       }
     }
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
   return geo;
 }
@@ -140,7 +149,30 @@ function buildCobbleJointsMesh(
   return geo;
 }
 
-export function Paths({ paths, elevation, route }: PathsProps) {
+function applyLaneGrammar(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLaneUv;')
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\nvLaneUv = uv;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLaneUv;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      float laneAcross = vLaneUv.x;
+      float laneAlong = mod(vLaneUv.y, 4.2);
+      float dividerMask = (1.0 - smoothstep(0.012, 0.022, abs(laneAcross - 0.333)))
+        + (1.0 - smoothstep(0.012, 0.022, abs(laneAcross - 0.667)));
+      float dashMask = 1.0 - step(2.45, laneAlong);
+      float curbMask = max(1.0 - smoothstep(0.016, 0.03, laneAcross),
+        1.0 - smoothstep(0.016, 0.03, 1.0 - laneAcross));
+      vec3 dividerTint = vec3(0.94, 0.86, 0.66);
+      vec3 curbTint = vec3(0.66, 0.46, 0.12);
+      diffuseColor.rgb = mix(diffuseColor.rgb, dividerTint, clamp(dividerMask * dashMask, 0.0, 1.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, curbTint, curbMask);`
+    );
+}
+
+export function Paths({ paths, elevation, route, laneGrammar = false }: PathsProps) {
   const { roadGeo, serviceGeo, cobbleBaseGeo, cobbleJointGeo, footwayGeo } = useMemo(() => {
     const byKind = (kind: PathKind, widthAdd = 0, liftOverride?: number) =>
       paths
@@ -160,7 +192,7 @@ export function Paths({ paths, elevation, route }: PathsProps) {
       cobbleJointGeo: buildCobbleJointsMesh(cobbles, elevation),
       footwayGeo: buildRibbonMesh(byKind('footway'), elevation),
     };
-  }, [paths, elevation]);
+  }, [paths, elevation, laneGrammar]);
 
   const routeVisual = useMemo(() => {
     if (!route || !route.ok || route.points.length < 2) return null;
@@ -179,7 +211,14 @@ export function Paths({ paths, elevation, route }: PathsProps) {
   return (
     <group name="campus-paths-group">
       <mesh geometry={roadGeo}>
-        <meshStandardMaterial color={PATH_COLORS.road} roughness={0.92} metalness={0.0} />
+        <meshStandardMaterial
+          color={PATH_COLORS.road}
+          roughness={0.92}
+          metalness={0.0}
+          defines={laneGrammar ? { USE_UV: '' } : undefined}
+          onBeforeCompile={laneGrammar ? applyLaneGrammar : undefined}
+          customProgramCacheKey={laneGrammar ? () => 'rec-road-lanes-v1' : undefined}
+        />
       </mesh>
       <mesh geometry={serviceGeo}>
         <meshStandardMaterial color={PATH_COLORS.service} roughness={0.92} metalness={0.0} />
