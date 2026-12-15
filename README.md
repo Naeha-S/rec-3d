@@ -95,24 +95,17 @@ npm run preview
 
 ---
 
-## Deploying to GitHub Pages (`base` Configuration)
+## Deployment and CI
 
-Vite's base URL is controlled by **one single constant** in [`vite.config.ts`](vite.config.ts):
+The repository's Vercel integration provides pull-request previews and deploys production when changes merge to `main`. [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs circuit fairness, production build, and budget gates on pull requests and pushes to `main`.
 
-```ts
-export const PAGES_BASE = process.env.PAGES_BASE || '/rec-3d/';
-export const BASE_PATH = process.env.GITHUB_PAGES === 'true' ? PAGES_BASE : '/';
+For a root-domain deployment or local preview, run:
+
+```bash
+npm run build
 ```
 
-- **Root domain deploy** (Netlify, Cloudflare Pages, custom domain, local preview):
-  ```bash
-  npm run build
-  ```
-- **GitHub Pages project subpath deploy** (`https://<username>.github.io/rec-3d/`):
-  ```bash
-  GITHUB_PAGES=true npm run build
-  ```
-- **Automated CI/CD:** [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) automatically passes `PAGES_BASE="/${{ github.event.repository.name }}/"`, runs `npm run build`, verifies `node scripts/check-budget.mjs`, and deploys `./dist` to GitHub Pages on every push to `main`.
+The optional GitHub Pages base path is configured in [`vite.config.ts`](vite.config.ts): set `GITHUB_PAGES=true` and `PAGES_BASE=/rec-3d/` when building a static bundle for that subpath. GitHub Pages must first be enabled in the repository's **Settings → Pages**; it is not the active production host for this project.
 
 ---
 
@@ -120,7 +113,7 @@ export const BASE_PATH = process.env.GITHUB_PAGES === 'true' ? PAGES_BASE : '/';
 
 ```text
 rec-3d/
-├── .github/workflows/deploy.yml  # GitHub Pages CI build + budget gate + deploy
+├── .github/workflows/deploy.yml  # Build, circuit fairness, and budget CI gates
 ├── rec_campus_blender.py         # Standalone Blender 3.6 / 4.x campus generator script
 ├── data/raw/                     # Cached REC.kml, OSM v0.6 JSON/GeoJSON, SRTM1 DEM subset
 ├── docs/
