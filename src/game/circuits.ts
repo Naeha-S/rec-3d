@@ -1,11 +1,10 @@
 import type { CampusData, CampusPath } from '../types';
 import { getPolygonCentroid } from '../logic/elevation';
 import type { PathGraph } from '../logic/route';
-import { getPathPose, type PathCursor, type PathLane, type PathPose } from './pathMovement';
+import { sampleTrack, type Track } from './track';
+import { RUN_MAX_SPEED, RUN_START_SPEED, SPEED_BURST_MULTIPLIER, SPEED_RAMP_PER_METRE } from './types';
+import type { TrackLane as PathLane } from './track';
 import {
-  HAZARD_SPACING_METRES,
-  MAX_SPEED_WITH_BURST,
-  REACTION_SECONDS,
   OBSTACLE_KINDS,
   OBSTACLE_RADII,
   PICKUP_KINDS,
@@ -13,7 +12,7 @@ import {
   type ChunkPickup,
   type ObstacleKind,
 } from './procedural';
-import { PLAYER_RADIUS, isCampusPathPointClear, type CampusPathField } from './world';
+import { PLAYER_RADIUS } from './world';
 
 export interface CircuitLandmarkCue {
   id: string;
@@ -51,13 +50,13 @@ export interface CircuitSet {
 }
 
 export interface CircuitHazard extends ChunkObstacle {
-  routeDistance: number;
+  trackDistance: number;
   lane: PathLane;
   heading: number;
 }
 
 export interface CircuitPickup extends ChunkPickup {
-  routeDistance: number;
+  trackDistance: number;
   lane: PathLane;
 }
 
@@ -144,7 +143,8 @@ const CIRCUIT_DEFINITIONS: CircuitDefinition[] = [
       { pathId: 'p-south-hostel-road', from: [38.5, 144.0], to: [187.4, 136.0] },
       { pathId: 'p-east-campus-road', from: [187.4, 136.0], to: [184.4, -68.2] },
       { pathId: 'p-main-spine', from: [184.4, -68.2], to: [-29.1, -59.8] },
-      { pathId: 'p-aadhi-ring-e', from: [-29.1, -59.8], to: [-40.9, -75.4] },
+      { pathId: 'p-aadhi-ring-s', from: [-29.1, -59.8], to: [-51.5, -59.8] },
+      { pathId: 'p-aadhi-ring-w', from: [-51.5, -59.8], to: [-40.9, -75.4] },
       { pathId: 'p-gate-to-aadhi', from: [-40.9, -75.4], to: [-137.7, -200.1] },
     ],
   },
@@ -153,8 +153,7 @@ const CIRCUIT_DEFINITIONS: CircuitDefinition[] = [
 const HAZARD_START_METRES = 48;
 const PICKUP_START_METRES = 94;
 const PICKUP_SPACING_METRES = 150;
-const MIN_HAZARD_ROAD_WIDTH = 5.45;
-const MAX_LANDMARK_OFFSET_METRES = 58;
+const MAX_LANDMARK_OFFSET_METRES = 72;
 const EXTRA_COLLISION_MARGIN = 0.3;
 const LANE_CHANGE_CLEARANCE = 0.08;
 const MAX_CACHED_ROUTE_INSTANCES = 24;
@@ -323,6 +322,49 @@ function projectLandmarkAnchors(
   return cues.sort((a, b) => a.routeDistance - b.routeDistance);
 }
 
+function nearestGraphNode(graph: PathGraph, point: [number, number]): number {
+  let nearest = 0;
+  let distance = Infinity;
+  graph.nodes.forEach(([x, z], index) => {
+    const d = Math.hypot(x - point[0], z - point[1]);
+    if (d < distance) { distance = d; nearest = index; }
+  });
+  if (distance > 1) throw new Error(`Circuit waypoint is ${distance.toFixed(1)} m from the path graph.`);
+  return nearest;
+}
+
+/** Shortest deterministic alternative through roads wide enough for fixed lanes. */
+function wideRoadPath(graph: PathGraph, start: number, goal: number, circuitId: string): number[] {
+  const distances = new Array(graph.nodes.length).fill(Infinity);
+  const previous = new Array<number>(graph.nodes.length).fill(-1);
+  const visited = new Uint8Array(graph.nodes.length);
+  distances[start] = 0;
+  for (let iteration = 0; iteration < graph.nodes.length; iteration += 1) {
+    let current = -1;
+    let best = Infinity;
+    for (let node = 0; node < distances.length; node += 1) {
+      if (!visited[node] && distances[node] < best) { best = distances[node]; current = node; }
+    }
+    if (current < 0 || current === goal) break;
+    visited[current] = 1;
+    for (const edge of graph.adj[current]) {
+      if (edge.width < 5.45 || visited[edge.to]) continue;
+      const cost = best + edge.length;
+      if (cost < distances[edge.to]) { distances[edge.to] = cost; previous[edge.to] = current; }
+    }
+  }
+  if (!Number.isFinite(distances[goal])) {
+    throw new Error(`Circuit ${circuitId} cannot connect narrow-road waypoint ${start} → ${goal} using roads wide enough for three 2.2 m lanes.`);
+  }
+  const path = [goal];
+  while (path[0] !== start) {
+    const parent = previous[path[0]];
+    if (parent < 0) throw new Error(`Circuit ${circuitId} wide-road route reconstruction failed.`);
+    path.unshift(parent);
+  }
+  return path;
+}
+
 function assembleLegs(
   graph: PathGraph,
   campus: CampusData,
@@ -333,7 +375,9 @@ function assembleLegs(
   for (const leg of legs) {
     const path = campus.paths.find((item) => item.id === leg.pathId);
     if (!path) throw new Error(`Circuit ${circuitId} needs missing surveyed path ${leg.pathId}.`);
-    const segment = nodesForLeg(graph, path, leg);
+    const segment = path.width >= 5.45
+      ? nodesForLeg(graph, path, leg)
+      : wideRoadPath(graph, nearestGraphNode(graph, leg.from), nearestGraphNode(graph, leg.to), circuitId);
     if (route.length === 0) {
       route.push(...segment);
       continue;
@@ -440,36 +484,6 @@ export function chooseNextCircuitIndex(
   return choices[Math.floor(hashUnit(runSeed, 'next-circuit', completedCircuits) * choices.length)];
 }
 
-function routeEdgeAtDistance(route: CircuitRoute, distance: number): { edgeIndex: number; progress: number } {
-  const bounded = Math.max(0, Math.min(route.length, distance));
-  let low = 0;
-  let high = route.segmentLengths.length - 1;
-  while (low < high) {
-    const middle = Math.floor((low + high + 1) / 2);
-    if (route.cumulativeDistances[middle] <= bounded) low = middle;
-    else high = middle - 1;
-  }
-  const edgeIndex = Math.min(low, route.segmentLengths.length - 1);
-  return { edgeIndex, progress: Math.min(route.segmentLengths[edgeIndex], Math.max(0, bounded - route.cumulativeDistances[edgeIndex])) };
-}
-
-export function getRoutePoseAtDistance(
-  graph: PathGraph,
-  pathField: CampusPathField,
-  route: CircuitRoute,
-  distance: number,
-  lane: PathLane
-): PathPose | null {
-  const { edgeIndex, progress } = routeEdgeAtDistance(route, distance);
-  const cursor: PathCursor = {
-    fromNode: route.nodeIndices[edgeIndex],
-    toNode: route.nodeIndices[edgeIndex + 1],
-    progress,
-    turnBlendIn: route.turnBlendIns[edgeIndex],
-  };
-  return getPathPose(graph, pathField, cursor, lane, lane, route.nodeIndices, edgeIndex);
-}
-
 function routeInstanceKey(runSeed: number, route: CircuitRoute, routeInstance: number): string {
   return `${runSeed >>> 0}:${route.id}:${routeInstance}`;
 }
@@ -480,37 +494,23 @@ function rememberRouteEvents<T>(cache: Map<string, T>, key: string, events: T): 
   return events;
 }
 
-function clearableLanePositions(
-  graph: PathGraph,
-  pathField: CampusPathField,
-  route: CircuitRoute,
-  distance: number,
-  lane: PathLane
-): PathPose | null {
-  const { edgeIndex } = routeEdgeAtDistance(route, distance);
-  const fromNode = route.nodeIndices[edgeIndex];
-  const toNode = route.nodeIndices[edgeIndex + 1];
-  const width = graph.adj[fromNode].find((edge) => edge.to === toNode)?.width ?? 0;
-  if (width < MIN_HAZARD_ROAD_WIDTH) return null;
-  const pose = getRoutePoseAtDistance(graph, pathField, route, distance, lane);
-  return pose && isCampusPathPointClear(pose.x, pose.z, pathField) ? pose : null;
+function hazardGapAt(routeInstance: number, distance: number, trackLength: number): number {
+  const progress = Math.max(0, routeInstance * trackLength + distance);
+  const speed = Math.min(RUN_MAX_SPEED, RUN_START_SPEED + progress * SPEED_RAMP_PER_METRE) * SPEED_BURST_MULTIPLIER;
+  return Math.max(14, Math.min(32, speed * 1.7));
 }
 
 function makeCircuitHazards(
   runSeed: number,
   route: CircuitRoute,
-  graph: PathGraph,
-  pathField: CampusPathField,
+  track: Track,
   routeInstance: number
 ): CircuitHazard[] {
   const events: CircuitHazard[] = [];
   const lanes: PathLane[] = [-1, 0, 1];
-  const count = Math.max(0, Math.floor((route.length - HAZARD_START_METRES - 8) / HAZARD_SPACING_METRES) + 1);
-  for (let slot = 0; slot < count; slot += 1) {
-    const routeDistance = HAZARD_START_METRES + slot * HAZARD_SPACING_METRES;
-    const lanePoses = lanes.map((lane) => clearableLanePositions(graph, pathField, route, routeDistance, lane));
-    if (lanePoses.some((pose) => !pose)) continue;
-
+  let trackDistance = HAZARD_START_METRES;
+  let slot = 0;
+  while (trackDistance < track.length - 8) {
     const kindIndex = Math.floor(hashUnit(runSeed ^ routeInstance, route.id, slot * 3) * OBSTACLE_KINDS.length);
     const kind = OBSTACLE_KINDS[kindIndex] as ObstacleKind;
     const radius = OBSTACLE_RADII[kind];
@@ -518,28 +518,32 @@ function makeCircuitHazards(
     const laneOrder = [...lanes];
     const rotation = Math.floor(hashUnit(runSeed ^ routeInstance, route.id, slot * 3 + 1) * laneOrder.length);
     laneOrder.push(...laneOrder.splice(0, rotation));
-    const lane = laneOrder.find((hazardLane) => {
-      const hazardPose = lanePoses[lanes.indexOf(hazardLane)]!;
-      return lanes.every((runnerLane) => {
-        if (runnerLane === hazardLane) return true;
-        const runnerPose = lanePoses[lanes.indexOf(runnerLane)]!;
-        return Math.hypot(hazardPose.x - runnerPose.x, hazardPose.z - runnerPose.z) >= minSafeSeparation;
+    const lane = laneOrder.find((candidate) => {
+      const hazardPose = sampleTrack(track, trackDistance, candidate);
+      return lanes.filter((runnerLane) => runnerLane !== candidate).some((runnerLane) => {
+        for (let offset = -3; offset <= 3.001; offset += 0.25) {
+          const runnerPose = sampleTrack(track, trackDistance + offset, runnerLane);
+          if (Math.hypot(hazardPose.x - runnerPose.x, hazardPose.z - runnerPose.z) < minSafeSeparation) return false;
+        }
+        return true;
       });
     });
-    if (lane === undefined) continue;
-
-    const pose = lanePoses[lanes.indexOf(lane)]!;
-    events.push({
-      id: `hazard:${route.id}:${routeInstance}:${slot}`,
-      kind,
-      x: pose.x,
-      z: pose.z,
-      radius,
-      unlockDistance: 0,
-      routeDistance,
-      lane,
-      heading: pose.heading,
-    });
+    if (lane !== undefined) {
+      const pose = sampleTrack(track, trackDistance, lane);
+      events.push({
+        id: `hazard:${route.id}:${routeInstance}:${slot}`,
+        kind,
+        x: pose.x,
+        z: pose.z,
+        radius,
+        unlockDistance: 0,
+        trackDistance,
+        lane,
+        heading: pose.heading,
+      });
+    }
+    trackDistance += hazardGapAt(routeInstance, trackDistance, track.length);
+    slot += 1;
   }
   return events;
 }
@@ -547,42 +551,39 @@ function makeCircuitHazards(
 export function getCircuitHazards(
   runSeed: number,
   route: CircuitRoute,
-  graph: PathGraph,
-  pathField: CampusPathField,
+  track: Track,
   routeInstance: number
 ): CircuitHazard[] {
   const key = routeInstanceKey(runSeed, route, routeInstance);
   return routeHazardCache.get(key) ?? rememberRouteEvents(
     routeHazardCache,
     key,
-    makeCircuitHazards(runSeed, route, graph, pathField, routeInstance)
+    makeCircuitHazards(runSeed, route, track, routeInstance)
   );
 }
 
 function makeCircuitPickups(
   runSeed: number,
   route: CircuitRoute,
-  graph: PathGraph,
-  pathField: CampusPathField,
+  track: Track,
   routeInstance: number
 ): CircuitPickup[] {
   const events: CircuitPickup[] = [];
-  const hazards = getCircuitHazards(runSeed, route, graph, pathField, routeInstance);
-  const slots = Math.max(0, Math.floor((route.length - PICKUP_START_METRES - 12) / PICKUP_SPACING_METRES) + 1);
+  const hazards = getCircuitHazards(runSeed, route, track, routeInstance);
+  const slots = Math.max(0, Math.floor((track.length - PICKUP_START_METRES - 12) / PICKUP_SPACING_METRES) + 1);
   const lanes: PathLane[] = [-1, 0, 1];
   for (let slot = 0; slot < slots; slot += 1) {
-    const routeDistance = PICKUP_START_METRES + slot * PICKUP_SPACING_METRES;
+    const trackDistance = PICKUP_START_METRES + slot * PICKUP_SPACING_METRES;
     const pickupLane = lanes[Math.floor(hashUnit(runSeed ^ routeInstance, `${route.id}:pickup`, slot) * lanes.length)];
-    const pose = getRoutePoseAtDistance(graph, pathField, route, routeDistance, pickupLane);
-    if (!pose || !isCampusPathPointClear(pose.x, pose.z, pathField)) continue;
-    if (hazards.some((hazard) => hazard.lane === pickupLane && Math.abs(hazard.routeDistance - routeDistance) < 10)) continue;
+    const pose = sampleTrack(track, trackDistance, pickupLane);
+    if (hazards.some((hazard) => hazard.lane === pickupLane && Math.abs(hazard.trackDistance - trackDistance) < 10)) continue;
     const kind = PICKUP_KINDS[Math.floor(hashUnit(runSeed ^ routeInstance, `${route.id}:reward`, slot) * PICKUP_KINDS.length)];
     events.push({
       id: `pickup:${route.id}:${routeInstance}:${slot}`,
       kind,
       x: pose.x,
       z: pose.z,
-      routeDistance,
+      trackDistance,
       lane: pickupLane,
     });
   }
@@ -592,18 +593,13 @@ function makeCircuitPickups(
 export function getCircuitPickups(
   runSeed: number,
   route: CircuitRoute,
-  graph: PathGraph,
-  pathField: CampusPathField,
+  track: Track,
   routeInstance: number
 ): CircuitPickup[] {
   const key = routeInstanceKey(runSeed, route, routeInstance);
   return routePickupCache.get(key) ?? rememberRouteEvents(
     routePickupCache,
     key,
-    makeCircuitPickups(runSeed, route, graph, pathField, routeInstance)
+    makeCircuitPickups(runSeed, route, track, routeInstance)
   );
-}
-
-export function minimumHazardSpacing(): number {
-  return MAX_SPEED_WITH_BURST * REACTION_SECONDS + 1;
 }

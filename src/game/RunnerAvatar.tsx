@@ -70,7 +70,7 @@ function PrimitiveRunnerAvatar({ campus, runtime, phase, profile, chaser = false
     const groundY = sampleWorldHeight(campus, x, z);
     const chaserScale = 0.44 + ((100 - care) / 100) * 0.1;
     const lowering = slide * 0.52;
-    const laneLean = chaser ? 0 : THREE.MathUtils.clamp(-state.pathLanePosition * 0.09, -0.09, 0.09);
+    const laneLean = chaser ? 0 : THREE.MathUtils.clamp(-state.lanePosition * 0.09, -0.09, 0.09);
 
     const legPose = (offset: number) => {
       const p = (cycle + offset) % 1;
@@ -411,7 +411,7 @@ function RiggedRunnerAvatar({ campus, runtime, profile, chaser = false, modelUrl
     const jumpProgress = state.jumpTimer > 0 ? 1 - state.jumpTimer / JUMP_DURATION : 0;
     const jumpY = !chaser && state.jumpTimer > 0 ? Math.sin(jumpProgress * Math.PI) * 1.8 : 0;
     const groundY = sampleWorldHeight(campus, x, z);
-    const laneLean = chaser ? 0 : THREE.MathUtils.clamp(-state.pathLanePosition * 0.09, -0.09, 0.09);
+    const laneLean = chaser ? 0 : THREE.MathUtils.clamp(-state.lanePosition * 0.09, -0.09, 0.09);
     const chaserScale = 0.44 + ((100 - care) / 100) * 0.1;
     if (rootRef.current) {
       rootRef.current.position.set(x, groundY + jumpY, z);

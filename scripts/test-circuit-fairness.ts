@@ -9,41 +9,44 @@ import {
   getCircuitHazards,
   getCircuitLandmarkState,
   getCircuitPickups,
-  getRoutePoseAtDistance,
-  minimumHazardSpacing,
+  type CircuitRoute,
 } from '../src/game/circuits';
-import { advancePathCursor } from '../src/game/pathMovement';
-import {
-  HAZARD_SPACING_METRES,
-  MAX_SPEED_WITH_BURST,
-  OBSTACLE_KINDS,
-  REACTION_SECONDS,
-} from '../src/game/procedural';
-import {
-  buildCampusPathField,
-  isCampusPathMoveClear,
-  isCampusPathPointClear,
-  PLAYER_RADIUS,
-} from '../src/game/world';
-import type { CircuitRoute } from '../src/game/circuits';
+import { MAX_SPEED_WITH_BURST, OBSTACLE_KINDS } from '../src/game/procedural';
+import { buildCampusPathField, isCampusPathPointClear, PLAYER_RADIUS } from '../src/game/world';
+import { buildTrack, sampleTrack, type Track } from '../src/game/track';
 
 const campus = JSON.parse(fs.readFileSync('public/campus.json', 'utf8'));
 const graph = buildPathGraph(campus);
 const pathField = buildCampusPathField(campus);
 const circuitSet = buildCircuitSet(campus, graph);
+const routes = [
+  ...circuitSet.circuits,
+  ...circuitSet.circuits.map((_, index) => buildOpeningRoute(graph, circuitSet, index)),
+];
+const tracks = new Map<string, Track>();
 const SEED_COUNT = 50;
-const collisionMargin = PLAYER_RADIUS + 0.3 + 0.08;
 const seenKinds = new Set<string>();
 const selectedCircuits = new Set<number>();
 let totalHazards = 0;
 let totalPickups = 0;
 let minimumObservedGap = Infinity;
+let maximumObservedGap = 0;
+
+const expectedRouteLandmarks: Record<string, string[]> = {
+  'north-circuit': ['A BLOCK', 'GARDEN ROAD', 'TRANSPORT ROAD'],
+  'west-spine': ['A BLOCK', 'WORKSHOP AVENUE', 'MAIN SPINE'],
+  'south-campus-loop': ['WEST CAMPUS', 'HOSTEL ROAD', 'EAST CAMPUS ROAD'],
+};
+const expectedCircuitLandmarks: Record<string, string[]> = {
+  'north-circuit': ['main-gate', 'a-block-fountain', 'tech-lounge', 'rec-transport'],
+  'west-spine': ['main-gate', 'rec-cafe', 'workshop-lab-1', 'rec-mart', 'a-block', 'tech-lounge', 'rec-transport'],
+  'south-campus-loop': ['main-gate', 'rec-cafe', 'aadhi-statue', 'boys-hostel', 'ladies-hostel-3', 'j-block', 'a-block'],
+};
 
 assert.equal(circuitSet.circuits.length, 3, 'REC RUN must keep exactly three authored circuits.');
-assert.ok(HAZARD_SPACING_METRES >= minimumHazardSpacing(), 'event spacing must retain the max-speed reaction buffer.');
-assert.ok(minimumHazardSpacing() >= MAX_SPEED_WITH_BURST * REACTION_SECONDS, 'the route spacing includes a full reaction window.');
+assert.ok(MAX_SPEED_WITH_BURST === 19.2, 'burst speed should reflect the 16 m/s cap × 1.2 multiplier.');
 
-function validateRoute(route: CircuitRoute) {
+function validateRoute(route: CircuitRoute, track: Track) {
   assert.ok(route.nodeIndices.length > 2, `${route.id} should have a complete route.`);
   assert.ok(route.landmarkCues.length >= 3, `${route.id} needs circuit-specific landmarks.`);
   assert.equal(new Set(route.landmarkCues.map((cue) => cue.id)).size, route.landmarkCues.length, `${route.id} repeats a landmark cue.`);
@@ -57,56 +60,35 @@ function validateRoute(route: CircuitRoute) {
   const wrapState = getCircuitLandmarkState(route, route.length - 0.1);
   assert.equal(wrapState?.next.id, route.landmarkCues[0].id, `${route.id} should cue the gate after the loop.`);
   assert.ok((wrapState?.nextDistance ?? 0) > 0, `${route.id} should keep a positive wrap distance.`);
-  for (let index = 0; index < route.nodeIndices.length - 1; index += 1) {
-    const from = route.nodeIndices[index];
-    const to = route.nodeIndices[index + 1];
-    assert.ok(graph.adj[from].some((edge) => edge.to === to), `${route.id} leaves the surveyed graph.`);
-    assert.ok(isCampusPathMoveClear(...graph.nodes[from], ...graph.nodes[to], pathField), `${route.id} has an unsafe path edge.`);
-  }
-  for (let distance = 0; distance < route.length; distance += 10) {
+
+  // Check each baked track at finer than lookup-table spacing and at every fixed lane center.
+  for (let distance = 0; distance < track.length; distance += 0.25) {
     for (const lane of [-1, 0, 1] as const) {
-      const pose = getRoutePoseAtDistance(graph, pathField, route, distance, lane);
-      assert.ok(pose && isCampusPathPointClear(pose.x, pose.z, pathField), `${route.id} lane ${lane} leaves the mapped path at ${distance} m.`);
+      const pose = sampleTrack(track, distance, lane);
+      assert.ok(isCampusPathPointClear(pose.x, pose.z, pathField), `${route.id} lane ${lane} leaves the mapped path at ${distance.toFixed(2)} m.`);
     }
   }
-
-  // Sweep a control lane through every edge: the route cursor must only follow the authored node sequence.
-  let cursor = {
-    fromNode: route.nodeIndices[0],
-    toNode: route.nodeIndices[1],
-    progress: 0,
-    turnBlendIn: route.turnBlendIns[0],
-  };
-  let routeIndex = 0;
-  let walked = 0;
-  let frame = 0;
-  while (walked < route.length + 1) {
-    const lane = ([-1, 0, 1] as const)[frame % 3];
-    const advance = advancePathCursor(
-      graph,
-      pathField,
-      cursor,
-      lane,
-      Math.min(1, route.length - walked),
-      route.nodeIndices,
-      routeIndex
-    );
-    assert.ok(advance.distance > 0, `${route.id} stalled at ${walked.toFixed(1)} m.`);
-    walked += advance.distance;
-    cursor = advance.cursor;
-    routeIndex = advance.routeIndex;
-    assert.equal(cursor.fromNode, route.nodeIndices[routeIndex]);
-    assert.equal(cursor.toNode, route.nodeIndices[routeIndex + 1]);
-    if (advance.routeComplete) break;
-    frame += 1;
+  if (!route.isOpening) {
+    assert.deepEqual(route.landmarks, expectedRouteLandmarks[route.id], `${route.id} authored landmark order changed.`);
+    assert.deepEqual(route.landmarkCues.map((cue) => cue.id), expectedCircuitLandmarks[route.id], `${route.id} landmark cue order changed.`);
+    assert.equal(track.closed, true, `${route.id} should bake as a closed track.`);
+    assert.equal(route.nodeIndices[0], route.nodeIndices.at(-1), `${route.id} must close at the gate.`);
+  } else {
+    assert.equal(track.closed, false, `${route.id} opening approach must remain an open track.`);
   }
-  assert.ok(Math.abs(walked - route.length) < 0.05, `${route.id} did not finish at its gate node.`);
+}
+
+for (const route of routes) {
+  const track = buildTrack(route.nodeIndices, graph, pathField, route.id);
+  tracks.set(route.id, track);
+  validateRoute(route, track);
+  console.log(
+    `TRACK ${route.id}: worst lateral excursion ${track.diagnostics.worstExcursionBefore.toFixed(2)} m before smoothing → ${track.diagnostics.worstExcursionAfter.toFixed(2)} m after smoothing (${track.diagnostics.smoothingPasses} local passes).`
+  );
 }
 
 for (const circuit of circuitSet.circuits) {
-  assert.equal(circuit.nodeIndices[0], circuit.nodeIndices.at(-1), `${circuit.id} must close at the gate.`);
   assert.ok(circuit.length >= 700 && circuit.length <= 1800, `${circuit.id} is outside the designed lap range.`);
-  validateRoute(circuit);
 }
 
 let completedRuns = 0;
@@ -121,7 +103,6 @@ for (let runSeed = 1; runSeed <= SEED_COUNT; runSeed += 1) {
     ...circuitSet.circuits.map((route) => ({ route, instance: 1 })),
   ];
   let previousIndex = initialIndex;
-
   for (let completion = 1; completion <= 12; completion += 1) {
     const nextIndex = chooseNextCircuitIndex(runSeed, previousIndex, completion, circuitSet.circuits.length);
     assert.notEqual(nextIndex, previousIndex, `seed ${runSeed} repeated a circuit immediately.`);
@@ -129,30 +110,37 @@ for (let runSeed = 1; runSeed <= SEED_COUNT; runSeed += 1) {
   }
 
   for (const { route, instance } of routePlan) {
-    const first = getCircuitHazards(runSeed, route, graph, pathField, instance);
-    const replay = getCircuitHazards(runSeed, route, graph, pathField, instance);
+    const track = tracks.get(route.id)!;
+    const first = getCircuitHazards(runSeed, route, track, instance);
+    const replay = getCircuitHazards(runSeed, route, track, instance);
     assert.deepEqual(first, replay, `${route.id} hazard placement must be deterministic for seed ${runSeed}.`);
-    const hazards = [...first].sort((a, b) => a.routeDistance - b.routeDistance);
+    const hazards = [...first].sort((a, b) => a.trackDistance - b.trackDistance);
     totalHazards += hazards.length;
     for (let index = 0; index < hazards.length; index += 1) {
       const hazard = hazards[index];
       seenKinds.add(hazard.kind);
       assert.ok(isCampusPathPointClear(hazard.x, hazard.z, pathField), `${hazard.id} was placed off a mapped road.`);
-      assert.ok(hazard.routeDistance >= 48, `${hazard.id} breaks the gate warm-up.`);
+      assert.ok(hazard.trackDistance >= 48, `${hazard.id} breaks the gate warm-up.`);
       if (index > 0) {
-        const gap = hazard.routeDistance - hazards[index - 1].routeDistance;
+        const gap = hazard.trackDistance - hazards[index - 1].trackDistance;
         minimumObservedGap = Math.min(minimumObservedGap, gap);
-        assert.ok(gap >= HAZARD_SPACING_METRES, `${route.id} has a ${gap.toFixed(2)} m hazard gap.`);
+        maximumObservedGap = Math.max(maximumObservedGap, gap);
+        assert.ok(gap >= 14 - 1e-6 && gap <= 32 + 1e-6, `${route.id} has a ${gap.toFixed(2)} m hazard gap outside the 14–32 m cadence.`);
       }
-      const alternateLanes = ([-1, 0, 1] as const).filter((lane) => lane !== hazard.lane);
-      for (const lane of alternateLanes) {
-        const pose = getRoutePoseAtDistance(graph, pathField, route, hazard.routeDistance, lane);
-        assert.ok(pose && Math.hypot(pose.x - hazard.x, pose.z - hazard.z) >= hazard.radius + collisionMargin,
-          `${hazard.id} blocks its clear lane ${lane}.`);
-      }
+
+      const alternatives = ([-1, 0, 1] as const).filter((lane) => lane !== hazard.lane);
+      const clearAlternative = alternatives.find((alternative) => {
+        for (let offset = -3; offset <= 3.001; offset += 0.25) {
+          const pose = sampleTrack(track, hazard.trackDistance + offset, alternative);
+          if (!isCampusPathPointClear(pose.x, pose.z, pathField)) return false;
+          if (Math.hypot(pose.x - hazard.x, pose.z - hazard.z) < hazard.radius + PLAYER_RADIUS + 0.3) return false;
+        }
+        return true;
+      });
+      assert.ok(clearAlternative !== undefined, `${hazard.id} must leave one safe alternative lane for at least 6 m.`);
     }
 
-    const pickups = getCircuitPickups(runSeed, route, graph, pathField, instance);
+    const pickups = getCircuitPickups(runSeed, route, track, instance);
     totalPickups += pickups.length;
     for (const pickup of pickups) {
       assert.ok(isCampusPathPointClear(pickup.x, pickup.z, pathField), `${pickup.id} was placed off the circuit.`);
@@ -164,5 +152,5 @@ for (let runSeed = 1; runSeed <= SEED_COUNT; runSeed += 1) {
 assert.equal(seenKinds.size, OBSTACLE_KINDS.length, 'all hazard silhouettes should appear across the route sample.');
 assert.equal(selectedCircuits.size, circuitSet.circuits.length, 'all three circuits should be selectable.');
 console.log(
-  `✅ CIRCUIT FAIRNESS: ${completedRuns} seeds × 3 fixed circuits; ${totalHazards.toLocaleString()} road-aligned hazards across ${seenKinds.size} types, ${totalPickups.toLocaleString()} pickups; min gap ${minimumObservedGap.toFixed(2)} m vs ${minimumHazardSpacing().toFixed(2)} m required; ${HAZARD_SPACING_METRES} m scheduled at ${MAX_SPEED_WITH_BURST.toFixed(2)} m/s burst speed.`
+  `✅ CIRCUIT FAIRNESS: ${completedRuns} seeds × 3 fixed circuits; ${totalHazards.toLocaleString()} deterministic hazards across ${seenKinds.size} types, ${totalPickups.toLocaleString()} pickups; cadence ${minimumObservedGap.toFixed(2)}–${maximumObservedGap.toFixed(2)} m (14–32 m) at ${MAX_SPEED_WITH_BURST.toFixed(2)} m/s burst speed.`
 );

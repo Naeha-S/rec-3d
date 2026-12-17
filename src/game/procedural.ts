@@ -1,10 +1,6 @@
 export const CHUNK_SIZE = 40;
 export const STREAM_RADIUS = 1;
-export const MAX_SPEED_WITH_BURST = 26.68;
-export const REACTION_SECONDS = 0.9;
-export const MIN_PASSAGE_WIDTH = 2.2;
-export const MIN_HAZARD_SPACING = MAX_SPEED_WITH_BURST * REACTION_SECONDS + 1;
-export const HAZARD_SPACING_METRES = 26;
+export const MAX_SPEED_WITH_BURST = 19.2;
 
 export type ObstacleKind = 'barrier' | 'bench' | 'banner' | 'crowd' | 'cart' | 'puddle' | 'cone' | 'crate';
 export type PickupKind = 'coin' | 'od' | 'club' | 'hackathon';

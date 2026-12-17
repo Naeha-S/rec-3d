@@ -4,9 +4,10 @@ export type RunnerGender = 'woman' | 'man' | 'nonbinary';
 export type StudentYear = 1 | 2 | 3 | 4;
 export type GamePhase = 'intro' | 'playing' | 'paused' | 'caught';
 
-export const RUN_START_SPEED = 11.5;
-export const RUN_MAX_SPEED = 23;
-export const SPEED_BURST_MULTIPLIER = 1.16;
+export const RUN_START_SPEED = 8.5;
+export const RUN_MAX_SPEED = 16;
+export const SPEED_BURST_MULTIPLIER = 1.2;
+export const SPEED_RAMP_PER_METRE = 0.012;
 export const JUMP_DURATION = 0.52;
 export const SLIDE_DURATION = 0.64;
 
@@ -21,14 +22,12 @@ export interface GameRuntime {
   startX: number;
   startZ: number;
   heading: number;
-  pathFromNode: number;
-  pathToNode: number;
-  pathProgress: number;
+  /** Continuous distance along the active baked circuit track, in metres. */
+  trackDistance: number;
+  /** Smoothed lane center position, continuously bounded to -1..1. */
+  lanePosition: number;
+  /** Discrete player-selected lane target. */
   pathLane: -1 | 0 | 1;
-  pathLanePosition: number;
-  pathTurnBlendIn: boolean;
-  routeIndex: number;
-  routeDistance: number;
   circuitIndex: number;
   circuitsCompleted: number;
   runDistance: number;

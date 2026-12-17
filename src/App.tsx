@@ -27,13 +27,11 @@ import { computeLightingState } from './logic/solar';
 import { buildPathGraph, type PathGraph } from './logic/route';
 import { CampusMap } from './CampusMap';
 import { GameWorld } from './game/GameWorld';
-import { advancePathCursor, findPathStart, getPathPose } from './game/pathMovement';
 import {
   buildCircuitSet,
   buildOpeningRoute,
   chooseNextCircuitIndex,
   chooseStartingCircuitIndex,
-  findRouteEdgeIndex,
   getCircuitHazards,
   getCircuitLandmarkState,
   getCircuitPickups,
@@ -41,6 +39,7 @@ import {
   type CircuitSet,
 } from './game/circuits';
 import { setBackgroundMusic, stopBackgroundMusic } from './game/music';
+import { buildTrack, sampleTrack, trackDistanceNearest, LANE_LATERAL_SPEED, LANE_SPACING, type Track } from './game/track';
 import { type PickupKind, type ObstacleKind } from './game/procedural';
 import {
   JUMP_DURATION,
@@ -48,6 +47,7 @@ import {
   RUN_START_SPEED,
   SLIDE_DURATION,
   SPEED_BURST_MULTIPLIER,
+  SPEED_RAMP_PER_METRE,
   YEAR_TAGS,
   type BestRun,
   type GamePhase,
@@ -61,7 +61,6 @@ import {
   buildCampusPathField,
   buildWorldCollisionField,
   getRunnerStart,
-  isCampusPathMoveClear,
   isWorldPositionClear,
   PLAYER_RADIUS,
   START_WARMUP_METRES,
@@ -75,9 +74,7 @@ const PROFILE_KEY = 'rec-run-profile-v1';
 const BEST_KEY = 'rec-run-best-v1';
 const BUTTONS_KEY = 'rec-run-visible-controls-v1';
 const DEFAULT_START: RunnerStart = { x: -132, z: -195, heading: 2.34 };
-const SPEED_RAMP_PER_METRE = 0.02;
 const PICKUP_RADIUS = 1.42;
-const LANE_SHIFT_SPEED = 5.5;
 
 function moveToward(current: number, target: number, maxDelta: number): number {
   return current + Math.max(-maxDelta, Math.min(maxDelta, target - current));
@@ -137,44 +134,38 @@ function getActiveRoute(
   return circuitSet.circuits[runtime.circuitIndex];
 }
 
+function getActiveTrack(runtime: GameRuntime, tracks: Record<string, Track>, circuitSet: CircuitSet, openingRoutes: CircuitRoute[]): Track {
+  const route = getActiveRoute(runtime, circuitSet, openingRoutes);
+  const track = tracks[route.id];
+  if (!track) throw new Error(`Missing baked track for ${route.id}.`);
+  return track;
+}
+
 function createRuntime(
   start: RunnerStart = DEFAULT_START,
-  pathGraph?: PathGraph | null,
-  pathField?: CampusPathField | null,
   circuitSet?: CircuitSet | null,
-  openingRoutes: CircuitRoute[] = []
+  openingRoutes: CircuitRoute[] = [],
+  tracks: Record<string, Track> = {}
 ): GameRuntime {
   const runSeed = makeRunSeed();
   const circuitIndex = circuitSet?.circuits.length
     ? chooseStartingCircuitIndex(runSeed, circuitSet.circuits.length)
     : 0;
-  const initialRoute = circuitSet && pathGraph
-    ? openingRoutes[circuitIndex] ?? buildOpeningRoute(pathGraph, circuitSet, circuitIndex)
+  const initialRoute = circuitSet?.circuits.length
+    ? openingRoutes[circuitIndex] ?? circuitSet.circuits[circuitIndex]
     : null;
-  const pathStart = pathGraph && pathField
-    ? findPathStart(pathGraph, pathField, start.x, start.z, start.heading)
-    : null;
-  const routeIndex = initialRoute && pathStart
-    ? Math.max(0, findRouteEdgeIndex(initialRoute, pathStart.cursor.fromNode, pathStart.cursor.toNode))
-    : 0;
-  const startX = pathStart?.pose.x ?? start.x;
-  const startZ = pathStart?.pose.z ?? start.z;
+  const track = initialRoute ? tracks[initialRoute.id] : null;
+  const trackDistance = track ? trackDistanceNearest(track, start.x, start.z) : 0;
+  const startPose = track ? sampleTrack(track, trackDistance, 0) : start;
   return {
-    positionX: startX,
-    positionZ: startZ,
-    startX,
-    startZ,
-    heading: pathStart?.pose.heading ?? start.heading,
-    pathFromNode: pathStart?.cursor.fromNode ?? -1,
-    pathToNode: pathStart?.cursor.toNode ?? -1,
-    pathProgress: pathStart?.cursor.progress ?? 0,
+    positionX: startPose.x,
+    positionZ: startPose.z,
+    startX: startPose.x,
+    startZ: startPose.z,
+    heading: startPose.heading,
+    trackDistance,
+    lanePosition: 0,
     pathLane: 0,
-    pathLanePosition: 0,
-    pathTurnBlendIn: false,
-    routeIndex,
-    routeDistance: initialRoute && pathStart
-      ? (initialRoute.cumulativeDistances[routeIndex] ?? 0) + pathStart.cursor.progress
-      : 0,
     circuitIndex,
     circuitsCompleted: 0,
     runDistance: 0,
@@ -241,10 +232,13 @@ function makeRunStats(
   runtime: GameRuntime,
   newBest = false,
   circuitSet?: CircuitSet | null,
-  openingRoutes: CircuitRoute[] = []
+  openingRoutes: CircuitRoute[] = [],
+  tracks: Record<string, Track> = {}
 ): RunStats {
   const route = circuitSet ? getActiveRoute(runtime, circuitSet, openingRoutes) : null;
-  const landmarkState = route ? getCircuitLandmarkState(route, runtime.routeDistance) : null;
+  const track = route ? tracks[route.id] : null;
+  const routeDistance = route && track ? runtime.trackDistance / track.length * route.length : 0;
+  const landmarkState = route ? getCircuitLandmarkState(route, routeDistance) : null;
   return {
     distance: runtime.runDistance,
     score: runtime.score,
@@ -661,6 +655,14 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
       : [],
     [circuitSet, pathGraph]
   );
+  const tracks = useMemo<Record<string, Track>>(() => {
+    if (!pathGraph || !campusPathField || !circuitSet) return {};
+    const baked: Record<string, Track> = {};
+    for (const route of [...openingRoutes, ...circuitSet.circuits]) {
+      baked[route.id] = buildTrack(route.nodeIndices, pathGraph, campusPathField, route.id);
+    }
+    return baked;
+  }, [pathGraph, campusPathField, circuitSet, openingRoutes]);
   const profile = useMemo<RunnerProfile | null>(
     () => gender && year ? { gender, year } : null,
     [gender, year]
@@ -708,10 +710,10 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   }, [visibleButtons]);
   useEffect(() => {
     if (campus && pathGraph && campusPathField && circuitSet) {
-      runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
+      runtimeRef.current = createRuntime(startPose, circuitSet, openingRoutes, tracks);
       setStats(emptyStats());
     }
-  }, [campus, startPose, pathGraph, campusPathField, circuitSet, openingRoutes]);
+  }, [campus, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, tracks]);
 
   const setGamePhase = useCallback((next: GamePhase) => {
     phaseRef.current = next;
@@ -742,29 +744,29 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   }, []);
 
   const startRun = useCallback(() => {
-    if (!profile || !campus || !circuitSet) return;
-    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
-    setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes));
+    if (!profile || !campus || !circuitSet || Object.keys(tracks).length === 0) return;
+    runtimeRef.current = createRuntime(startPose, circuitSet, openingRoutes, tracks);
+    setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes, tracks));
     setShowHowTo(!visibleButtons);
     if (musicEnabled) void setBackgroundMusic(true);
     setGamePhase('playing');
-  }, [profile, campus, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, visibleButtons, musicEnabled, setGamePhase]);
+  }, [profile, campus, startPose, circuitSet, openingRoutes, tracks, visibleButtons, musicEnabled, setGamePhase]);
 
   const resetToSetup = useCallback(() => {
-    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
+    runtimeRef.current = createRuntime(startPose, circuitSet, openingRoutes, tracks);
     setStats(emptyStats());
     setShowHowTo(false);
     setGamePhase('intro');
-  }, [startPose, pathGraph, campusPathField, circuitSet, openingRoutes, setGamePhase]);
+  }, [startPose, circuitSet, openingRoutes, tracks, setGamePhase]);
 
   const resetRun = useCallback(() => {
     if (!campus || !profile || !circuitSet) return;
-    runtimeRef.current = createRuntime(startPose, pathGraph, campusPathField, circuitSet, openingRoutes);
-    setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes));
+    runtimeRef.current = createRuntime(startPose, circuitSet, openingRoutes, tracks);
+    setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes, tracks));
     setShowHowTo(!visibleButtons);
     if (musicEnabled) void setBackgroundMusic(true);
     setGamePhase('playing');
-  }, [campus, profile, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, visibleButtons, musicEnabled, setGamePhase]);
+  }, [campus, profile, startPose, circuitSet, openingRoutes, tracks, visibleButtons, musicEnabled, setGamePhase]);
 
   const pauseRun = useCallback(() => {
     if (phaseRef.current === 'playing') setGamePhase('paused');
@@ -775,7 +777,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   }, [setGamePhase]);
 
   useEffect(() => {
-    if (!campus || !collisionField || !campusPathField || !pathGraph || !circuitSet || openingRoutes.length === 0) return;
+    if (!campus || !collisionField || !campusPathField || !pathGraph || !circuitSet || openingRoutes.length === 0 || Object.keys(tracks).length === 0) return;
     let raf = 0;
     let previous = performance.now();
     let lastHud = 0;
@@ -784,22 +786,12 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
       x: number,
       z: number,
       state: GameRuntime,
-      now: number,
-      fromX = state.positionX,
-      fromZ = state.positionZ
+      now: number
     ) => {
-      if (!isCampusPathMoveClear(fromX, fromZ, x, z, campusPathField)) {
-        return { id: 'campus-path-edge', kind: null as ObstacleKind | null };
-      }
       if (!isWorldPositionClear(x, z, collisionField)) return { id: 'campus-wall', kind: null as ObstacleKind | null };
       const route = getActiveRoute(state, circuitSet, openingRoutes);
-      const candidateObstacles = getCircuitHazards(
-        state.runSeed,
-        route,
-        pathGraph,
-        campusPathField,
-        state.circuitsCompleted
-      );
+      const track = getActiveTrack(state, tracks, circuitSet, openingRoutes);
+      const candidateObstacles = getCircuitHazards(state.runSeed, route, track, state.circuitsCompleted);
       for (const obstacle of candidateObstacles) {
         if (state.skippedHazards.has(obstacle.id)) continue;
         if (state.runDistance < START_WARMUP_METRES && Math.hypot(obstacle.x - startPose.x, obstacle.z - startPose.z) < 35) continue;
@@ -824,13 +816,8 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 
     const collectNearbyPickups = (state: GameRuntime) => {
       const route = getActiveRoute(state, circuitSet, openingRoutes);
-      const pickups = getCircuitPickups(
-        state.runSeed,
-        route,
-        pathGraph,
-        campusPathField,
-        state.circuitsCompleted
-      );
+      const track = getActiveTrack(state, tracks, circuitSet, openingRoutes);
+      const pickups = getCircuitPickups(state.runSeed, route, track, state.circuitsCompleted);
       for (const pickup of pickups) {
         if (state.collectedPickups.has(pickup.id)) continue;
         if (Math.hypot(state.positionX - pickup.x, state.positionZ - pickup.z) > PICKUP_RADIUS) continue;
@@ -878,89 +865,20 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
         runtime.jumpTimer = Math.max(0, runtime.jumpTimer - dt);
         runtime.slideTimer = Math.max(0, runtime.slideTimer - dt);
 
-        const oldX = runtime.positionX;
-        const oldZ = runtime.positionZ;
-        const activeRoute = getActiveRoute(runtime, circuitSet, openingRoutes);
-        const oldCursor = {
-          fromNode: runtime.pathFromNode,
-          toNode: runtime.pathToNode,
-          progress: runtime.pathProgress,
-          turnBlendIn: runtime.pathTurnBlendIn,
-        };
-        const cursorAdvance = advancePathCursor(
-          pathGraph,
-          campusPathField,
-          oldCursor,
-          runtime.pathLane,
-          runtime.speed * dt,
-          activeRoute.nodeIndices,
-          runtime.routeIndex
-        );
-        const candidateLane = cursorAdvance.lane;
+        const activeTrack = getActiveTrack(runtime, tracks, circuitSet, openingRoutes);
         const candidateLanePosition = moveToward(
-          runtime.pathLanePosition,
-          candidateLane,
-          dt * LANE_SHIFT_SPEED
+          runtime.lanePosition,
+          runtime.pathLane,
+          dt * LANE_LATERAL_SPEED / LANE_SPACING
         );
-        const targetPose = getPathPose(
-          pathGraph,
-          campusPathField,
-          cursorAdvance.cursor,
-          candidateLanePosition,
-          candidateLane,
-          activeRoute.nodeIndices,
-          cursorAdvance.routeIndex
-        );
+        const candidateDistance = runtime.trackDistance + runtime.speed * dt;
         let travelled = 0;
         let candidateWall: { id: string; kind: ObstacleKind | null } | null = null;
         let moved = false;
 
-        if (targetPose) {
-          candidateWall = canMoveTo(targetPose.x, targetPose.z, runtime, now, oldX, oldZ);
-          if (!candidateWall) {
-            runtime.pathFromNode = cursorAdvance.cursor.fromNode;
-            runtime.pathToNode = cursorAdvance.cursor.toNode;
-            runtime.pathProgress = cursorAdvance.cursor.progress;
-            runtime.pathTurnBlendIn = cursorAdvance.cursor.turnBlendIn;
-            runtime.routeIndex = cursorAdvance.routeIndex;
-            runtime.routeDistance += cursorAdvance.distance;
-            runtime.pathLane = candidateLane;
-            runtime.pathLanePosition = candidateLanePosition;
-            runtime.positionX = targetPose.x;
-            runtime.positionZ = targetPose.z;
-            runtime.heading = targetPose.heading;
-            travelled = cursorAdvance.distance;
-            moved = true;
-          }
-        } else {
-          candidateWall = { id: 'campus-path-edge', kind: null };
-        }
-
-        if (!moved) {
-          if (candidateWall) addStumble(runtime, candidateWall.id, now);
-          const laneOnlyPosition = moveToward(
-            runtime.pathLanePosition,
-            runtime.pathLane,
-            dt * LANE_SHIFT_SPEED
-          );
-          const laneOnlyPose = getPathPose(
-            pathGraph,
-            campusPathField,
-            oldCursor,
-            laneOnlyPosition,
-            runtime.pathLane,
-            activeRoute.nodeIndices,
-            runtime.routeIndex
-          );
-          if (laneOnlyPose && !canMoveTo(laneOnlyPose.x, laneOnlyPose.z, runtime, now, oldX, oldZ)) {
-            runtime.pathLanePosition = laneOnlyPosition;
-            runtime.positionX = laneOnlyPose.x;
-            runtime.positionZ = laneOnlyPose.z;
-            runtime.heading = laneOnlyPose.heading;
-          }
-        }
-
-        if (moved && cursorAdvance.routeComplete) {
+        if (candidateDistance >= activeTrack.length) {
+          // Finish this authored loop, then begin the next one at its start line.
+          travelled = Math.max(0, activeTrack.length - runtime.trackDistance);
           runtime.circuitsCompleted += 1;
           runtime.circuitIndex = chooseNextCircuitIndex(
             runtime.runSeed,
@@ -968,30 +886,45 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             runtime.circuitsCompleted,
             circuitSet.circuits.length
           );
-          const nextCircuit = circuitSet.circuits[runtime.circuitIndex];
-          runtime.routeIndex = 0;
-          runtime.routeDistance = 0;
-          runtime.pathFromNode = nextCircuit.nodeIndices[0];
-          runtime.pathToNode = nextCircuit.nodeIndices[1];
-          runtime.pathProgress = 0;
-          runtime.pathTurnBlendIn = nextCircuit.turnBlendIns[0];
+          const nextRoute = circuitSet.circuits[runtime.circuitIndex];
+          const nextTrack = tracks[nextRoute.id];
+          runtime.trackDistance = 0;
           runtime.pathLane = 0;
-          runtime.pathLanePosition = 0;
-          const nextPose = getPathPose(
-            pathGraph,
-            campusPathField,
-            { fromNode: runtime.pathFromNode, toNode: runtime.pathToNode, progress: 0, turnBlendIn: runtime.pathTurnBlendIn },
-            0,
-            0,
-            nextCircuit.nodeIndices,
-            0
-          );
-          if (nextPose) {
-            runtime.positionX = nextPose.x;
-            runtime.positionZ = nextPose.z;
-            runtime.heading = nextPose.heading;
+          runtime.lanePosition = 0;
+          const nextPose = sampleTrack(nextTrack, 0, 0);
+          runtime.positionX = nextPose.x;
+          runtime.positionZ = nextPose.z;
+          runtime.heading = nextPose.heading;
+          moved = true;
+          queueToast(runtime, `${nextRoute.name} · NEW CIRCUIT`);
+        } else {
+          const targetPose = sampleTrack(activeTrack, candidateDistance, candidateLanePosition);
+          candidateWall = canMoveTo(targetPose.x, targetPose.z, runtime, now);
+          if (!candidateWall) {
+            runtime.trackDistance = candidateDistance;
+            runtime.lanePosition = candidateLanePosition;
+            runtime.positionX = targetPose.x;
+            runtime.positionZ = targetPose.z;
+            runtime.heading = targetPose.heading;
+            travelled = runtime.speed * dt;
+            moved = true;
           }
-          queueToast(runtime, `${nextCircuit.name} · NEW CIRCUIT`);
+        }
+
+        if (!moved) {
+          if (candidateWall) addStumble(runtime, candidateWall.id, now);
+          const laneOnlyPosition = moveToward(
+            runtime.lanePosition,
+            runtime.pathLane,
+            dt * LANE_LATERAL_SPEED / LANE_SPACING
+          );
+          const laneOnlyPose = sampleTrack(activeTrack, runtime.trackDistance, laneOnlyPosition);
+          if (!canMoveTo(laneOnlyPose.x, laneOnlyPose.z, runtime, now)) {
+            runtime.lanePosition = laneOnlyPosition;
+            runtime.positionX = laneOnlyPose.x;
+            runtime.positionZ = laneOnlyPose.z;
+            runtime.heading = laneOnlyPose.heading;
+          }
         }
 
         runtime.runDistance += travelled;
@@ -1000,7 +933,9 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 
         collectNearbyPickups(runtime);
         const landmarkRoute = getActiveRoute(runtime, circuitSet, openingRoutes);
-        const landmarkState = getCircuitLandmarkState(landmarkRoute, runtime.routeDistance);
+        const landmarkTrack = getActiveTrack(runtime, tracks, circuitSet, openingRoutes);
+        const landmarkRouteDistance = runtime.trackDistance / landmarkTrack.length * landmarkRoute.length;
+        const landmarkState = getCircuitLandmarkState(landmarkRoute, landmarkRouteDistance);
         if (landmarkState) {
           runtime.nearestLandmarkId = landmarkState.current.id;
           const calloutKey = `${landmarkRoute.id}:${runtime.circuitsCompleted}:${landmarkState.next.id}`;
@@ -1020,13 +955,13 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           const newBest = nextBest.score > previousBest.score || nextBest.distance > previousBest.distance;
           bestRef.current = nextBest;
           setBest(nextBest);
-          setStats(makeRunStats(runtime, newBest, circuitSet, openingRoutes));
+          setStats(makeRunStats(runtime, newBest, circuitSet, openingRoutes, tracks));
           setGamePhase('caught');
           setShowHowTo(false);
         }
         if (phaseRef.current === 'playing' && now - lastHud > 90) {
           lastHud = now;
-          setStats(makeRunStats(runtime, false, circuitSet, openingRoutes));
+          setStats(makeRunStats(runtime, false, circuitSet, openingRoutes, tracks));
         }
       }
 
@@ -1162,10 +1097,9 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           phase={phase}
           profile={previewProfile}
           collisionField={collisionField!}
-          campusPathField={campusPathField!}
-          pathGraph={pathGraph!}
           circuitSet={circuitSet!}
           openingRoutes={openingRoutes}
+          tracks={tracks}
         />
       </div>
       <GameOverlays

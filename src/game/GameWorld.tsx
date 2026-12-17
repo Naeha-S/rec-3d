@@ -29,9 +29,9 @@ import {
   type CircuitRoute,
   type CircuitSet,
 } from './circuits';
-import type { PathGraph } from '../logic/route';
 import type { GamePhase, GameRuntime, RunnerProfile } from './types';
-import { isWorldPositionClear, sampleWorldHeight, type CampusPathField, type WorldCollisionField } from './world';
+import type { Track } from './track';
+import { isWorldPositionClear, sampleWorldHeight, type WorldCollisionField } from './world';
 
 interface GameWorldProps {
   campus: CampusData;
@@ -40,10 +40,9 @@ interface GameWorldProps {
   phase: GamePhase;
   profile: RunnerProfile | null;
   collisionField: WorldCollisionField;
-  campusPathField: CampusPathField;
-  pathGraph: PathGraph;
   circuitSet: CircuitSet;
   openingRoutes: CircuitRoute[];
+  tracks: Record<string, Track>;
 }
 
 const MAX_CELLS = (STREAM_RADIUS * 2 + 1) ** 2;
@@ -112,17 +111,15 @@ function updateInstanced(
 function ProceduralWorld({
   campus,
   runtime,
-  campusPathField,
-  pathGraph,
   circuitSet,
   openingRoutes,
+  tracks,
 }: {
   campus: CampusData;
   runtime: React.MutableRefObject<GameRuntime>;
-  campusPathField: CampusPathField;
-  pathGraph: PathGraph;
   circuitSet: CircuitSet;
   openingRoutes: CircuitRoute[];
+  tracks: Record<string, Track>;
 }) {
   const groundRef = useRef<THREE.InstancedMesh>(null);
   const roadRef = useRef<THREE.InstancedMesh>(null);
@@ -182,10 +179,12 @@ function ProceduralWorld({
       ? openingRoutes[state.circuitIndex]
       : circuitSet.circuits[state.circuitIndex];
     if (!route) return;
+    const track = tracks[route.id];
+    if (!track) return;
     const positionBucketX = Math.floor(state.positionX / 6);
     const positionBucketZ = Math.floor(state.positionZ / 6);
     const headingBucket = Math.floor((state.heading + Math.PI) / 0.16);
-    const distanceBucket = Math.floor(state.routeDistance / 6);
+    const distanceBucket = Math.floor(state.trackDistance / 6);
     const key = `${centerX}:${centerZ}:${route.id}:${state.circuitsCompleted}:${state.runSeed}:${positionBucketX}:${positionBucketZ}:${headingBucket}:${distanceBucket}:${state.collectedPickups.size}:${state.skippedHazards.size}`;
     if (dirtyKey.current === key) return;
     dirtyKey.current = key;
@@ -241,7 +240,7 @@ function ProceduralWorld({
     }
 
     const routeInstance = state.circuitsCompleted;
-    for (const obstacle of getCircuitHazards(state.runSeed, route, pathGraph, campusPathField, routeInstance)) {
+    for (const obstacle of getCircuitHazards(state.runSeed, route, track, routeInstance)) {
       if (state.skippedHazards.has(obstacle.id)) continue;
       const rx = obstacle.x - state.positionX;
       const rz = obstacle.z - state.positionZ;
@@ -259,7 +258,7 @@ function ProceduralWorld({
         color: visualKind === 'bench' ? (obstacle.kind === 'crate' ? '#c78a4b' : '#a86838') : undefined,
       });
     }
-    for (const pickup of getCircuitPickups(state.runSeed, route, pathGraph, campusPathField, routeInstance)) {
+    for (const pickup of getCircuitPickups(state.runSeed, route, track, routeInstance)) {
       const rx = pickup.x - state.positionX;
       const rz = pickup.z - state.positionZ;
       const forward = rx * Math.sin(state.heading) - rz * Math.cos(state.heading);
@@ -393,13 +392,13 @@ function FollowCamera({
     const fz = -Math.cos(state.heading);
     const y = sampleWorldHeight(campus, state.positionX, state.positionZ);
     const desiredLook = new THREE.Vector3(
-      state.positionX + fx * 12,
-      y + 1.15,
-      state.positionZ + fz * 12
+      state.positionX + fx * 10,
+      y + 0.5,
+      state.positionZ + fz * 10
     );
-    const baseBack = 9;
+    const baseBack = 7;
     const cameraOptions = [
-      { back: baseBack, height: 4.2 },
+      { back: baseBack, height: 4.6 },
       { back: 8, height: 5.3 },
       { back: 6.8, height: 6.4 },
     ];
@@ -443,11 +442,11 @@ function FollowCamera({
     // camera's local forward axis. Overwriting Euler.z corrupts the view yaw.
     lookQuaternion.copy(camera.quaternion);
 
-    // Speed FOV kick (48° cruising → 56° at cap) with a small collision dip.
-    const speedRatio = THREE.MathUtils.clamp((state.speed - 11.5) / (23 - 11.5), 0, 1);
+    // Speed FOV kick (68° cruising → 74° at cap) with a small collision dip.
+    const speedRatio = THREE.MathUtils.clamp((state.speed - 8.5) / (16 - 8.5), 0, 1);
     const hitDip = state.hitFlashUntil > performance.now() ? 1.5 : 0;
     const perspective = camera as THREE.PerspectiveCamera;
-    const desiredFov = 48 + speedRatio * 8 - hitDip;
+    const desiredFov = 68 + speedRatio * 6 - hitDip;
     const fovBlend = reducedMotion ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 5.5);
     const nextFov = THREE.MathUtils.lerp(perspective.fov, desiredFov, fovBlend);
     if (Math.abs(nextFov - perspective.fov) > 0.015) {
@@ -458,8 +457,8 @@ function FollowCamera({
     // A quick, capped camera roll echoes the player's lane transition; it
     // settles back to zero rather than holding a tilt while occupying a lane.
     const safeDt = Math.max(0.001, Math.min(delta, 0.05));
-    const laneVelocity = (state.pathLanePosition - previousLanePosition.current) / safeDt;
-    previousLanePosition.current = state.pathLanePosition;
+    const laneVelocity = (state.lanePosition - previousLanePosition.current) * 2.2 / safeDt;
+    previousLanePosition.current = state.lanePosition;
     const targetRoll = THREE.MathUtils.clamp(-laneVelocity * 0.008, -0.035, 0.035);
     laneRoll.current = THREE.MathUtils.damp(laneRoll.current, targetRoll, 9, safeDt);
     rollQuaternion.setFromAxisAngle(localForward, laneRoll.current);
@@ -490,10 +489,9 @@ function GameWorldComponent({
   phase,
   profile,
   collisionField,
-  campusPathField,
-  pathGraph,
   circuitSet,
   openingRoutes,
+  tracks,
 }: GameWorldProps) {
   const [lowQuality, setLowQuality] = useState(false);
   const displayProfile = profile ?? { gender: 'nonbinary' as const, year: 1 as const };
@@ -511,7 +509,7 @@ function GameWorldComponent({
         toneMapping: THREE.ACESFilmicToneMapping,
         preserveDrawingBuffer: false,
       }}
-      camera={{ fov: 48, near: 0.4, far: 1800, position: [0, 8, -16] }}
+      camera={{ fov: 68, near: 0.4, far: 1800, position: [0, 8, -16] }}
       onCreated={({ gl }) => {
         gl.toneMappingExposure = 1.08;
         gl.setClearColor('#a9c5ce', 1);
@@ -542,7 +540,7 @@ function GameWorldComponent({
       />
       <Lamps lamps={campus.lamps} elevation={campus.elevation} nightFactor={0} lowQuality />
       <CampusProps items={campus.props} elevation={campus.elevation} castShadow={false} />
-      <ProceduralWorld campus={campus} runtime={runtime} campusPathField={campusPathField} pathGraph={pathGraph} circuitSet={circuitSet} openingRoutes={openingRoutes} />
+      <ProceduralWorld campus={campus} runtime={runtime} circuitSet={circuitSet} openingRoutes={openingRoutes} tracks={tracks} />
       <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} lowQuality={lowQuality} />
       <RunnerAvatar campus={campus} runtime={runtime} phase={phase} profile={displayProfile} chaser lowQuality={lowQuality} />
       {!lowQuality && <PostFX effectiveQuality="medium" nightFactor={lighting.nightFactor} />}
