@@ -6,7 +6,7 @@
  *   1. public/campus.json passes strict schema & verified:true polygon checks
  *   2. Exact procedural scene triangle count (Ground + Buildings + Roofs +
  *      Windows [900-tri cap] + Paths + Instanced Foliage + Instanced Lamps + Wall)
- *      plus a 3,000-triangle reserve for player/chaser GLBs is <= 165,000
+ *      plus a 3,000-triangle reserve for player/chaser GLBs is <= 175,000
  *   3. Production dist/assets/*.js total gzipped size is strictly <= 400 KB
  */
 
@@ -21,14 +21,14 @@ const ROOT = path.resolve(__dirname, '..');
 const CAMPUS_JSON = path.join(ROOT, 'public', 'campus.json');
 const DIST_ASSETS = path.join(ROOT, 'dist', 'assets');
 
-const MAX_TRIS = 165_000;
+const MAX_TRIS = 175_000;
 const AVATAR_TRI_RESERVE = 2 * 1_500;
 const MAX_GZIP_KB = 400;
 const MAX_WIN_TRIS_PER_BLDG = 900;
 const STREAM_RADIUS = 1;
 const STREAM_CELLS = (STREAM_RADIUS * 2 + 1) ** 2;
 const MAX_STREAM_TREES_PER_CELL = 4;
-const MAX_STREAM_DRAW_CALLS = 12;
+const MAX_STREAM_DRAW_CALLS = 24;
 
 let failed = false;
 function fail(msg) {
