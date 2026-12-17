@@ -39,7 +39,8 @@ import {
   type CircuitSet,
 } from './game/circuits';
 import { setBackgroundMusic, stopBackgroundMusic } from './game/music';
-import { buildTrack, sampleTrack, trackDistanceNearest, LANE_LATERAL_SPEED, LANE_SPACING, type Track } from './game/track';
+import { sampleTrack, trackDistanceNearest, LANE_LATERAL_SPEED, LANE_SPACING, type Track } from './game/track';
+import type { TrackBakeResponse } from './game/track.worker';
 import { type PickupKind, type ObstacleKind } from './game/procedural';
 import {
   JUMP_DURATION,
@@ -360,6 +361,9 @@ function SetupPanel({
   onYear,
   onStart,
   canStart,
+  preparingTracks,
+  trackBakeError,
+  trackBakeMessage,
   visibleButtons,
   onVisibleButtons,
 }: {
@@ -369,6 +373,9 @@ function SetupPanel({
   onYear: (year: StudentYear) => void;
   onStart: () => void;
   canStart: boolean;
+  preparingTracks: boolean;
+  trackBakeError: string;
+  trackBakeMessage: string;
   visibleButtons: boolean;
   onVisibleButtons: (value: boolean) => void;
 }) {
@@ -415,9 +422,11 @@ function SetupPanel({
           <span className="controls-toggle-copy"><strong>Show on-screen buttons</strong><small>Swipe / keys work too</small></span>
         </label>
         <div className="setup-footnote"><span>A.Y. 01—04</span><i /><span>CAMPUS PATHS</span><i /><span>TAP TO RUN · ↓ TO SLIDE</span></div>
+        {preparingTracks && <p className="setup-footnote" role="status">{trackBakeMessage}</p>}
+        {trackBakeError && <p className="setup-footnote" role="alert">TRACK PREPARATION ERROR: {trackBakeError}</p>}
       </div>
       <button className="start-button setup-primary landing-start-button" type="button" disabled={!canStart} onClick={onStart} data-no-swipe="true">
-        <span>{canStart ? 'RUN THE CAMPUS' : 'CHOOSE GENDER + YEAR'}</span>
+        <span>{canStart ? 'RUN THE CAMPUS' : preparingTracks ? 'PREPARING TRACKS…' : trackBakeError ? 'TRACKS UNAVAILABLE' : 'CHOOSE GENDER + YEAR'}</span>
         <ArrowRight aria-hidden="true" size={23} strokeWidth={2.7} />
       </button>
     </section>
@@ -626,6 +635,10 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   const [showHowTo, setShowHowTo] = useState(false);
   const [best, setBest] = useState<BestRun>(readBest);
   const [musicEnabled, setMusicEnabled] = useState(true);
+  const [tracks, setTracks] = useState<Record<string, Track>>({});
+  const [trackBakeState, setTrackBakeState] = useState<'waiting' | 'building' | 'ready' | 'error'>('waiting');
+  const [trackBakeMessage, setTrackBakeMessage] = useState('PREPARING CAMPUS TRACKS…');
+  const [trackBakeError, setTrackBakeError] = useState('');
 
   const phaseRef = useRef<GamePhase>('intro');
   const runtimeRef = useRef<GameRuntime>(createRuntime());
@@ -655,14 +668,6 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
       : [],
     [circuitSet, pathGraph]
   );
-  const tracks = useMemo<Record<string, Track>>(() => {
-    if (!pathGraph || !campusPathField || !circuitSet) return {};
-    const baked: Record<string, Track> = {};
-    for (const route of [...openingRoutes, ...circuitSet.circuits]) {
-      baked[route.id] = buildTrack(route.nodeIndices, pathGraph, campusPathField, route.id);
-    }
-    return baked;
-  }, [pathGraph, campusPathField, circuitSet, openingRoutes]);
   const profile = useMemo<RunnerProfile | null>(
     () => gender && year ? { gender, year } : null,
     [gender, year]
@@ -675,6 +680,47 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     () => computeLightingState(12.35, campus?.meta.origin ?? [80.0036, 13.0088], '2026-12-13'),
     [campus]
   );
+
+  useEffect(() => {
+    if (!pathGraph || !campusPathField || !circuitSet) return;
+    let active = true;
+    const worker = new Worker(new URL('./game/track.worker.ts', import.meta.url), { type: 'module' });
+    setTracks({});
+    setTrackBakeState('building');
+    setTrackBakeMessage('BAKING TRACKS 0/6…');
+    setTrackBakeError('');
+    worker.onmessage = (event: MessageEvent<TrackBakeResponse>) => {
+      if (!active) return;
+      const message = event.data;
+      if (message.type === 'progress') {
+        setTrackBakeMessage(`BAKING TRACKS ${message.completed}/${message.total}…`);
+      } else if (message.type === 'complete') {
+        setTracks(message.tracks);
+        setTrackBakeState('ready');
+        setTrackBakeMessage('TRACKS READY');
+        worker.terminate();
+      } else {
+        setTrackBakeError(message.message);
+        setTrackBakeState('error');
+        worker.terminate();
+      }
+    };
+    worker.onerror = (event) => {
+      if (!active) return;
+      setTrackBakeError(event.message || 'The campus tracks could not be prepared.');
+      setTrackBakeState('error');
+      worker.terminate();
+    };
+    worker.postMessage({
+      graph: pathGraph,
+      pathField: campusPathField,
+      routes: [...openingRoutes, ...circuitSet.circuits].map(({ id, nodeIndices }) => ({ id, nodeIndices })),
+    });
+    return () => {
+      active = false;
+      worker.terminate();
+    };
+  }, [pathGraph, campusPathField, circuitSet, openingRoutes]);
 
   const triggerLoad = useCallback(() => {
     setLoadError(null);
@@ -1130,7 +1176,10 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             onGender={setGender}
             onYear={setYear}
             onStart={startRun}
-            canStart={Boolean(profile)}
+            canStart={Boolean(profile) && trackBakeState === 'ready'}
+            preparingTracks={trackBakeState === 'waiting' || trackBakeState === 'building'}
+            trackBakeError={trackBakeError}
+            trackBakeMessage={trackBakeMessage}
             visibleButtons={visibleButtons}
             onVisibleButtons={setVisibleButtons}
           />

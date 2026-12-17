@@ -209,8 +209,8 @@ function smoothLocally(positions: THREE.Vector3[], failingIndex: number, pathFie
   let bestScore = Infinity;
   // Search the local road corridor for a centerline position whose fixed lane offsets
   // are all safe. This changes geometry only; lane spacing remains exactly 2.2 m.
-    for (let dx = -1.2; dx <= 1.2001; dx += 0.1) {
-      for (let dz = -1.2; dz <= 1.2001; dz += 0.1) {
+    for (let dx = -1.2; dx <= 1.2001; dx += 0.4) {
+      for (let dz = -1.2; dz <= 1.2001; dz += 0.4) {
       const x = base.x + dx;
       const z = base.z + dz;
       if (!isCampusPathPointClear(x, z, pathField)) continue;
