@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { CampusData } from '../types';
 import { sampleWorldHeight } from './world';
 import { JUMP_DURATION, YEAR_TAGS, type GamePhase, type GameRuntime, type RunnerProfile } from './types';
+import { makeSoftShadowTexture } from './obstacleArt';
 
 interface RunnerAvatarProps {
   campus: CampusData;
@@ -118,6 +119,7 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
     () => makeIdTexture(tag.hex, tag.ink, chaser ? 'CARE' : `0${profile.year}`),
     [tag.hex, tag.ink, chaser, profile.year]
   );
+  const softShadowTex = useMemo(() => makeSoftShadowTexture(), []);
 
   useFrame((_, delta) => {
     const root = rootRef.current;
@@ -296,7 +298,7 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
       shadowRef.current.scale.set(shScale, shScale, shScale);
       shadowRef.current.position.y = -jumpY - bob + 0.03;
       const mat = shadowRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.3 * shScale;
+      mat.opacity = 0.9 * shScale;
     }
     if (starsRef.current) {
       starsRef.current.visible = phase === 'caught' && !chaser;
@@ -313,7 +315,7 @@ export function RunnerAvatar({ campus, runtime, phase, profile, chaser = false }
       {/* Soft contact shadow (counteracts jump height). */}
       <mesh ref={shadowRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={2}>
         <circleGeometry args={[0.44, 14]} />
-        <meshBasicMaterial color="#1c1410" transparent opacity={0.3} depthWrite={false} />
+        <meshBasicMaterial map={softShadowTex} transparent opacity={0.9} depthWrite={false} />
       </mesh>
 
       {/* Legs */}

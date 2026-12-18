@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Flag, MapPin, Search as SearchIcon, X } from 'lucide-react';
+import { Search as SearchIcon, X } from 'lucide-react';
 import type { Building, RouteResult, SearchHit } from '../types';
 import { searchCampus } from '../logic/search';
 
@@ -15,13 +15,6 @@ interface SearchProps {
   route: RouteResult | null;
   onPickSearchHit: (hit: SearchHit) => void;
 }
-
-const shell =
-  'pointer-events-auto w-full max-w-[calc(100vw-1.25rem)] sm:w-80 flex flex-col gap-2';
-const card =
-  'rounded-[1.35rem] border-2 border-[#35144e] bg-[#fffaf0]/97 shadow-[0_4px_0_#35144e,0_14px_30px_rgba(34,16,51,0.28)] backdrop-blur overflow-hidden';
-const selectCls =
-  'min-w-0 flex-1 rounded-xl border-2 border-[#35144e]/15 bg-white px-2.5 py-2 text-xs font-bold text-[#35144e] focus:border-[#ffc94d] focus:outline-none';
 
 export function Search({
   buildings,
@@ -89,12 +82,10 @@ export function Search({
   };
 
   return (
-    <div className={shell}>
-      <div className={card}>
-        <div className="flex items-center gap-2.5 px-4 py-3">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#662793] to-[#411c68] text-[#ffd34b]">
-            <SearchIcon className="h-4 w-4" aria-hidden="true" />
-          </span>
+    <div className="pointer-events-auto w-full max-w-[calc(100vw-1.25rem)] sm:w-80 flex flex-col gap-1.5">
+      <div className="relative rounded-md bg-[#fafaf9]/95 border border-zinc-900/14 shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
+        <div className="flex items-center gap-2 px-2.5 py-1.5">
+          <SearchIcon className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
           <input
             id="campus-search-input"
             ref={inputRef}
@@ -106,13 +97,13 @@ export function Search({
               setOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search buildings, labs, HoDs…"
+            placeholder="Search buildings, labs, offices"
             aria-label="Search campus buildings, HoD cabins, labs, and hostels"
             aria-expanded={open && query.trim().length > 0}
             aria-controls="campus-search-results"
             role="combobox"
             aria-autocomplete="list"
-            className="min-w-0 flex-1 bg-transparent text-sm font-bold text-[#35144e] placeholder:text-[#b49ab5] focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
           />
           {query ? (
             <button
@@ -123,25 +114,25 @@ export function Search({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search query"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f3e8ff] text-[#6b2d8f] transition hover:bg-[#ffd9d2]"
+              className="rounded p-0.5 text-zinc-400 hover:text-zinc-800"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <kbd className="hidden shrink-0 items-center rounded-lg border border-[#35144e]/20 border-b-2 bg-white px-2 py-1 font-mono text-[10px] font-black text-[#6b2d8f] sm:inline-flex">
+            <kbd className="hidden sm:inline-flex shrink-0 items-center rounded-[3px] border border-zinc-900/12 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
               Ctrl K
             </kbd>
           )}
         </div>
 
         {highlightedRoom && !open && (
-          <div className="flex items-center justify-between border-t-2 border-dashed border-[#35144e]/12 bg-[#f3e8ff]/70 px-4 py-2 text-xs font-bold text-[#35144e]">
-            <span className="truncate">{highlightedRoom}</span>
+          <div className="flex items-center justify-between border-t border-zinc-900/10 px-2.5 py-1 text-[11px] text-zinc-700 bg-zinc-100/70 rounded-b-md">
+            <span className="truncate font-medium">{highlightedRoom}</span>
             <button
               type="button"
               onClick={() => setHighlightedRoom(null)}
               aria-label="Dismiss matched room banner"
-              className="ml-2 shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-[#6b2d8f] ring-1 ring-[#35144e]/15 transition hover:bg-[#ffe3d9]"
+              className="ml-2 text-zinc-500 hover:text-zinc-900 text-[11px]"
             >
               Clear
             </button>
@@ -152,11 +143,11 @@ export function Search({
           <ul
             id="campus-search-results"
             role="listbox"
-            className="chrome-anim-up max-h-64 overflow-y-auto border-t-2 border-[#35144e]/10 p-1.5"
+            className="max-h-64 overflow-y-auto border-t border-zinc-900/10 py-1"
           >
             {hits.length === 0 ? (
-              <li className="px-3 py-3 text-xs font-bold text-[#96789f]">
-                No match for &ldquo;{query}&rdquo; — try a block, lab or hostel name.
+              <li className="px-2.5 py-2.5 text-xs text-zinc-500">
+                No match for &ldquo;{query}&rdquo;
               </li>
             ) : (
               hits.map((hit, idx) => {
@@ -171,33 +162,42 @@ export function Search({
                       type="button"
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => commitHit(hit)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-all ${
-                        isActive
-                          ? 'bg-gradient-to-r from-[#662793] to-[#411c68] text-white shadow-[0_2px_0_#2a0f45]'
-                          : 'text-[#35144e] hover:bg-[#f3e8ff]'
+                      className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors ${
+                        isActive ? 'bg-zinc-900 text-white' : 'text-zinc-800 hover:bg-zinc-100'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         {hit.kind === 'room' ? (
                           <>
-                            <div className="truncate text-[13px] font-black">{hit.matchedRoom}</div>
-                            <div className={`truncate text-[11px] font-bold ${isActive ? 'text-white/65' : 'text-[#96789f]'}`}>
+                            <div className="font-medium truncate">{hit.matchedRoom}</div>
+                            <div
+                              className={`truncate text-[11px] ${
+                                isActive ? 'text-zinc-300' : 'text-zinc-500'
+                              }`}
+                            >
                               {hit.building.name}
                             </div>
                           </>
                         ) : (
                           <>
-                            <div className="truncate text-[13px] font-black">{hit.building.name}</div>
-                            <div className={`truncate text-[11px] font-bold capitalize ${isActive ? 'text-white/65' : 'text-[#96789f]'}`}>
+                            <div className="font-medium truncate">{hit.building.name}</div>
+                            <div
+                              className={`truncate text-[11px] capitalize ${
+                                isActive ? 'text-zinc-300' : 'text-zinc-500'
+                              }`}
+                            >
                               {hit.building.cat} · {hit.building.levels}F
                             </div>
                           </>
                         )}
                       </div>
-                      <CornerDownLeft
-                        className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#ffc94d]' : 'text-[#c3a6cf]'}`}
-                        aria-hidden="true"
-                      />
+                      <span
+                        className={`shrink-0 text-[10px] tabular-nums ${
+                          isActive ? 'text-zinc-300' : 'text-zinc-400'
+                        }`}
+                      >
+                        ↵
+                      </span>
                     </button>
                   </li>
                 );
@@ -208,10 +208,10 @@ export function Search({
       </div>
 
       {(routeOpen || route) && (
-        <div className={`${card} chrome-anim-up p-4 text-xs`}>
-          <div className="mb-3 flex items-center justify-between">
-            <span className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-[#6b2d8f]">
-              <Flag className="h-3.5 w-3.5 text-[#e95e41]" aria-hidden="true" /> Walking directions
+        <div className="rounded-md bg-[#fafaf9]/95 border border-zinc-900/14 shadow-[0_1px_3px_rgba(0,0,0,0.08)] p-2.5 text-xs">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+              Directions
             </span>
             <button
               type="button"
@@ -220,22 +220,20 @@ export function Search({
                 onToggleRouteOpen(false);
               }}
               aria-label="Close walking route planner"
-              className="grid h-7 w-7 place-items-center rounded-full bg-[#f3e8ff] text-[#6b2d8f] transition hover:bg-[#ffd9d2]"
+              className="rounded p-0.5 text-zinc-400 hover:text-zinc-800"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2">
+          <div className="grid grid-cols-1 gap-1.5">
             <label className="flex items-center gap-2">
-              <span className="flex w-14 shrink-0 items-center gap-1 font-black text-[#96789f]">
-                <MapPin className="h-3.5 w-3.5 text-[#2fae9c]" aria-hidden="true" /> From
-              </span>
+              <span className="w-8 shrink-0 text-[11px] text-zinc-500">From</span>
               <select
                 aria-label="Walking route origin"
                 value={routeFromId}
                 onChange={(e) => onChangeRouteFrom(e.target.value)}
-                className={selectCls}
+                className="min-w-0 flex-1 rounded-[4px] border border-zinc-900/14 bg-white px-2 py-1 text-xs text-zinc-800"
               >
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -246,14 +244,12 @@ export function Search({
             </label>
 
             <label className="flex items-center gap-2">
-              <span className="flex w-14 shrink-0 items-center gap-1 font-black text-[#96789f]">
-                <Flag className="h-3.5 w-3.5 text-[#e95e41]" aria-hidden="true" /> To
-              </span>
+              <span className="w-8 shrink-0 text-[11px] text-zinc-500">To</span>
               <select
                 aria-label="Walking route destination"
                 value={routeToId}
                 onChange={(e) => onChangeRouteTo(e.target.value)}
-                className={selectCls}
+                className="min-w-0 flex-1 rounded-[4px] border border-zinc-900/14 bg-white px-2 py-1 text-xs text-zinc-800"
               >
                 <option value="">Select destination…</option>
                 {buildings.map((b) => (
@@ -270,9 +266,9 @@ export function Search({
               onClick={() => {
                 if (routeToId) onChangeRouteTo(routeToId);
               }}
-              className="mt-1.5 w-full rounded-xl border-2 border-[#35144e] bg-gradient-to-r from-[#662793] to-[#411c68] px-3 py-2.5 text-xs font-black uppercase tracking-wider text-[#ffd34b] shadow-[0_3px_0_#2a0f45] transition hover:-translate-y-px active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-1 w-full rounded-[4px] bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
-              Create path
+              Create Path
             </button>
           </div>
 
@@ -280,15 +276,17 @@ export function Search({
             <div
               id="route-result-status"
               aria-live="polite"
-              className="mt-3 rounded-xl bg-[#dff3ec] px-3 py-2.5"
+              className="mt-2 pt-1.5 border-t border-zinc-900/10"
             >
               {route.ok ? (
-                <div className="flex items-center justify-between font-black tabular-nums text-[#1e6b57]">
-                  <span>{route.distanceM} m · ~{route.minutes} min walk</span>
-                  <span className="text-[10px] font-bold text-[#2fae9c]">1.35 m/s pace</span>
+                <div className="flex items-center justify-between tabular-nums text-zinc-900">
+                  <span className="font-medium">
+                    {route.distanceM} m · ~{route.minutes} min walk
+                  </span>
+                  <span className="text-[10px] text-zinc-400">1.35 m/s</span>
                 </div>
               ) : (
-                <div role="status" className="font-bold text-[#9a5a12]">
+                <div role="status" className="text-[11px] text-amber-800">
                   {route.reason ?? 'No walking route available.'}
                 </div>
               )}
