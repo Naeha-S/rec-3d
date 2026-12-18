@@ -1,8 +1,8 @@
 import type { ObstacleKind, PickupKind } from './procedural';
 
-export type RunnerGender = 'woman' | 'man' | 'nonbinary';
+export type RunnerGender = 'woman' | 'man' | 'aadhi';
 export type StudentYear = 1 | 2 | 3 | 4;
-export type GamePhase = 'intro' | 'playing' | 'paused' | 'caught';
+export type GamePhase = 'intro' | 'countdown' | 'playing' | 'paused' | 'caught';
 
 export const RUN_START_SPEED = 11.5;
 export const RUN_MAX_SPEED = 23;
@@ -57,6 +57,41 @@ export interface GameRuntime {
   stumbleCooldownUntil: number;
   nearestLandmarkId: string;
   lastLandmarkCallout: string;
+  /** Combo chain: clean passes / coins / near-misses build it, stumbles break it. */
+  combo: number;
+  bestCombo: number;
+  comboUntil: number;
+  nearMisses: number;
+  obstaclesCleared: number;
+  /** Hazards already judged for near-miss / cleared scoring this lap instance. */
+  judgedHazards: Set<string>;
+  /** Elapsed-time stamps used by the avatar/camera juice layers. */
+  landedAt: number;
+  jumpedAt: number;
+  slidAt: number;
+  stumbleAt: number;
+  boostKickAt: number;
+  celebrationAt: number;
+  landmarkPassAt: number;
+  /** Buffered input deadlines (elapsed clock) for responsive jump/slide buffering. */
+  jumpBufferedUntil: number;
+  slideBufferedUntil: number;
+  /** Countdown clock (seconds remaining) while phase === 'countdown'. */
+  countdownT: number;
+  lastCountdownShown: number;
+  /** Stride phase accumulator used by the FX layer for footstep dust. */
+  stridePhase: number;
+  /** Most recent pickup, consumed by the FX layer for burst colour. */
+  lastPickupKind: PickupKind | null;
+  lastPickupAt: number;
+  lastPickupX: number;
+  lastPickupZ: number;
+}
+
+export interface LandmarkProgressPoint {
+  name: string;
+  /** Route-distance fraction 0..1 of this landmark along the chapter. */
+  fraction: number;
 }
 
 export interface RunStats {
@@ -79,6 +114,20 @@ export interface RunStats {
   newBest: boolean;
   currentObstacle?: ObstacleKind;
   lastBooster?: PickupKind;
+  /** Level/chapter framing of the endless loop. */
+  chapter: number;
+  routeProgress: number;
+  routeLength: number;
+  landmarks: LandmarkProgressPoint[];
+  /** Combo + score multiplier (1..5). */
+  combo: number;
+  bestCombo: number;
+  multiplier: number;
+  comboFraction: number;
+  nearMisses: number;
+  obstaclesCleared: number;
+  stars: number;
+  countdown: number;
 }
 
 export interface BestRun {

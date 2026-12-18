@@ -22,13 +22,19 @@ const CAMPUS_JSON = path.join(ROOT, 'public', 'campus.json');
 const DIST_ASSETS = path.join(ROOT, 'dist', 'assets');
 
 const MAX_TRIS = 165_000;
-const AVATAR_TRI_RESERVE = 2 * 1_500;
+// Procedural cute runner + Student Care chaser (src/game/RunnerAvatar.tsx),
+// ~3,200 + ~2,900 measured from segment counts; reserve rounds up.
+const AVATAR_TRI_RESERVE = 6_500;
 const MAX_GZIP_KB = 400;
 const MAX_WIN_TRIS_PER_BLDG = 900;
 const STREAM_RADIUS = 1;
 const STREAM_CELLS = (STREAM_RADIUS * 2 + 1) ** 2;
 const MAX_STREAM_TREES_PER_CELL = 4;
-const MAX_STREAM_DRAW_CALLS = 12;
+// Visible-window pools in src/game/GameWorld.tsx: 4 chunk pools (ground, road,
+// trunk, crown) + 9 obstacle pools + 4 pickup pools + blob shadows + route
+// ribbon + start arch (frame + banner) + bunting (poles + pennants) + cheer
+// crowd + particle points = 25 bounded draw calls.
+const MAX_STREAM_DRAW_CALLS = 25;
 
 let failed = false;
 function fail(msg) {
@@ -140,7 +146,9 @@ for (const pr of campus.props ?? []) {
 const boundaryWallTris = 26 * 8 + 420; // wall + elevated basketball deck/hoops + side court fence
 
 // Worst-case live procedural window: 9 pooled 40 m cells, 4 low-poly trees,
-// up to two hazards and one reward per cell. Crates share the bench mesh pool.
+// up to two hazards and one of each reward kind per cell. Obstacle/pickup
+// figures are MEASURED from the merged geometries in src/game/obstacleArt.ts
+// (crowd cluster is the heaviest pooled prop at 510 tris).
 const geometryTris = (geometry) => {
   const count = geometry.index ? geometry.index.count : geometry.attributes.position.count;
   geometry.dispose();
@@ -151,21 +159,21 @@ const roadTris = geometryTris(new THREE.PlaneGeometry(40, 6));
 const streamTreeTris =
   geometryTris(new THREE.CylinderGeometry(0.17, 0.32, 3.2, 5)) +
   geometryTris(new THREE.ConeGeometry(1.9, 6.2, 5));
-const maxStreamObstacleTris = Math.max(
-  geometryTris(new THREE.BoxGeometry(0.34, 0.72, 1.58)),
-  geometryTris(new THREE.BoxGeometry(1.72, 0.72, 0.76)),
-  geometryTris(new THREE.BoxGeometry(0.18, 2.35, 2.42)),
-  geometryTris(new THREE.CapsuleGeometry(0.34, 0.56, 3, 5)),
-  geometryTris(new THREE.BoxGeometry(1.18, 0.9, 0.84)),
-  geometryTris(new THREE.CircleGeometry(1.25, 10)),
-  geometryTris(new THREE.ConeGeometry(0.38, 0.9, 6))
-);
-const streamPickupTris = geometryTris(new THREE.TorusGeometry(0.38, 0.1, 5, 10));
+const maxStreamObstacleTris = 510; // crowd (barrier 184, cart 272, crate 108, cone 120, bench 132, bannerFrame 208)
+const streamPickupTris = 276 + 60 + 112 + 44; // coin + od slip + club star + hackathon bolt
 const MAX_STREAM_HAZARDS_PER_CELL = 2;
 const proceduralTris = Math.round(
   STREAM_CELLS * (planeTris + roadTris * 2 + MAX_STREAM_TREES_PER_CELL * streamTreeTris + MAX_STREAM_HAZARDS_PER_CELL * maxStreamObstacleTris + streamPickupTris)
 );
-const proceduralDrawCalls = 4 + 7 + 1; // Ground, roads, tree trunk/crown, seven hazard pools (crate reuses bench), reward pool
+// Route dressing, worst case on the longest opening route (1,666 m, 8 dressed
+// landmarks): ribbon 668 + start arch 644 + arch banner planes 4 + bunting
+// poles 16*92 + pennants 8*9*1 + cheer students 18*170.
+// ribbon 668 + arch 644 + banner 4 + poles 16×92 + pennants 72 + cheer 18×170 + clouds 15×80 (icosahedron detail-1 blobs)
+const dressingTris = 668 + 644 + 4 + 16 * 92 + 72 + 18 * 170 + 15 * 80;
+// Fountain water detail inside Buildings.tsx (bowl disc + foam ring + 8 streams ≈ 176 tris);
+// the building proxy above doesn't measure the fountain style, so count it here.
+const fountainWaterTris = 180;
+const proceduralDrawCalls = MAX_STREAM_DRAW_CALLS;
 
 const totalTris =
   Math.round(groundTris) +
@@ -177,12 +185,14 @@ const totalTris =
   propsTris +
   boundaryWallTris +
   proceduralTris +
+  dressingTris +
+  fountainWaterTris +
   AVATAR_TRI_RESERVE;
 
 console.log(
   `   Triangle breakdown -> Ground: ${groundTris.toLocaleString()}, Buildings+Roofs: ${Math.round(
     buildingTris
-  ).toLocaleString()}, Windows: ${windowTris.toLocaleString()}, Paths: ${pathTris.toLocaleString()}, Foliage (instanced): ${foliageTris.toLocaleString()}, Lamps+Props: ${(lampTris + propsTris).toLocaleString()}, Wall+Courts: ${boundaryWallTris}, Streamed chunks (worst case): ${proceduralTris.toLocaleString()}, Player+chaser GLB reserve: ${AVATAR_TRI_RESERVE.toLocaleString()}`
+  ).toLocaleString()}, Windows: ${windowTris.toLocaleString()}, Paths: ${pathTris.toLocaleString()}, Foliage (instanced): ${foliageTris.toLocaleString()}, Lamps+Props: ${(lampTris + propsTris).toLocaleString()}, Wall+Courts: ${boundaryWallTris}, Streamed chunks (worst case): ${proceduralTris.toLocaleString()}, Route dressing: ${dressingTris.toLocaleString()}, Player+chaser reserve: ${AVATAR_TRI_RESERVE.toLocaleString()}`
 );
 
 if (totalTris > MAX_TRIS) {

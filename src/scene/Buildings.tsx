@@ -468,8 +468,8 @@ function buildSpecialStructure(
     coping.dispose();
 
     const waterDisc = new THREE.CylinderGeometry(4.65, 4.65, 0.12, 16);
-    waterDisc.translate(obb.cx, 0.86, obb.cz);
-    pushColoredBox(verts, norms, cols, waterDisc, '#38bdf8');
+    waterDisc.translate(obb.cx, 0.92, obb.cz);
+    pushColoredBox(verts, norms, cols, waterDisc, '#29b6f0');
     waterDisc.dispose();
 
     const tier1 = new THREE.CylinderGeometry(1.35, 1.65, 1.1, 10);
@@ -481,6 +481,26 @@ function buildSpecialStructure(
     bowl.translate(obb.cx, 1.95, obb.cz);
     pushColoredBox(verts, norms, cols, bowl, '#faf8f2');
     bowl.dispose();
+
+    // Water in the upper bowl + foam ring where the streams land
+    const bowlWater = new THREE.CylinderGeometry(1.95, 1.95, 0.09, 12);
+    bowlWater.translate(obb.cx, 2.1, obb.cz);
+    pushColoredBox(verts, norms, cols, bowlWater, '#38bdf8');
+    bowlWater.dispose();
+
+    const foam = new THREE.CylinderGeometry(2.35, 2.35, 0.08, 12);
+    foam.translate(obb.cx, 1.0, obb.cz);
+    pushColoredBox(verts, norms, cols, foam, '#e0f2fe');
+    foam.dispose();
+
+    // Falling streams from the upper bowl rim into the basin
+    for (let s = 0; s < 8; s += 1) {
+      const ang = (s / 8) * Math.PI * 2;
+      const stream = new THREE.ConeGeometry(0.11, 1.2, 5);
+      stream.translate(obb.cx + Math.cos(ang) * 2.3, 1.52, obb.cz + Math.sin(ang) * 2.3);
+      pushColoredBox(verts, norms, cols, stream, '#7dd3fc');
+      stream.dispose();
+    }
 
     const spray = new THREE.ConeGeometry(1.15, 1.35, 8);
     spray.translate(obb.cx, 2.55, obb.cz);

@@ -1,5 +1,12 @@
 # Runner animation, camera feedback, and crowd-pose spec
 
+> **Superseded (2026-12-18):** the runner is now a fully procedural cute
+> chibi avatar with layered jump/slide/stumble animation — see
+> `src/game/README.md` and `src/game/RunnerAvatar.tsx`. The GLB plan below
+> was never shipped (no character assets in the repo) and has been removed.
+> The crowd now uses the merged three-student silhouette in
+> `src/game/obstacleArt.ts` (510 tris, budgeted in `scripts/check-budget.mjs`).
+
 ## Scope implemented in this pass
 
 `RunnerAvatar` retains its procedural low-poly version as the loading, missing-asset, error, and low-quality fallback. Optional skinned GLBs are now selected by profile and requested only after the run starts; actual Quaternius GLB files are not present in this checkout yet, so primitive rendering remains the visible behavior until the exports are added. The fallback gait has an explicit stance/swing cycle for each leg, speed-scaled cadence/stride, knee flexion, foot pitch, mild bounce, counter-swinging arms, and restrained lane lean.
