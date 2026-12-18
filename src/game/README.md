@@ -28,7 +28,15 @@ real REC roads. Only game files changed (`src/App.tsx` runner section,
 - **Chapters**: each circuit is a chapter with a progress track, landmark
   dots, cheering students + bunting + confetti at every landmark, and a
   chapter-complete celebration at the loop.
-- **Student Care**: vertical proximity meter, red danger vignette under
+- **Presentation (AAA pass)**: the world is the hero — HUD is text + hairlines
+  only (small emblem, plain score/distance, thin chapter progress, coin +
+  icon tools, small horizontal Student Care meter, one-line landmark hint,
+  translucent circular touch controls, borderless toasts, subtle permanent
+  vignette). The run is lit at golden hour (16:33) with nearer warm fog for
+  atmospheric depth; blob shadows use a soft radial-gradient texture;
+  portrait phones get a wider/higher chase framing; REC banners hang from
+  the bunting poles. Purple/gold are accents now, not panels.
+- **Student Care**: small horizontal proximity meter, red danger vignette under
   40 %, and the senior chaser visibly grows as the gap closes.
 
 ## Techniques borrowed from the reference repos

@@ -168,8 +168,8 @@ const proceduralTris = Math.round(
 // Route dressing, worst case on the longest opening route (1,666 m, 8 dressed
 // landmarks): ribbon 668 + start arch 644 + arch banner planes 4 + bunting
 // poles 16*92 + pennants 8*9*1 + cheer students 18*170.
-// ribbon 668 + arch 644 + banner 4 + poles 16×92 + pennants 72 + cheer 18×170 + clouds 15×80 (icosahedron detail-1 blobs)
-const dressingTris = 668 + 644 + 4 + 16 * 92 + 72 + 18 * 170 + 15 * 80;
+// ribbon 668 + arch 644 + banner 4 + poles 16×92 + pennants 72 + cheer 18×170 + clouds 15×80 (icosahedron detail-1 blobs) + pole banners 16×2
+const dressingTris = 668 + 644 + 4 + 16 * 92 + 72 + 18 * 170 + 15 * 80 + 16 * 2;
 // Fountain water detail inside Buildings.tsx (bowl disc + foam ring + 8 streams ≈ 176 tris);
 // the building proxy above doesn't measure the fountain style, so count it here.
 const fountainWaterTris = 180;

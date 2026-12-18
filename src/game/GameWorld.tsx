@@ -26,6 +26,7 @@ import {
   buildObstacleGeometries,
   buildPickupGeometries,
   cheerStudentGeometry,
+  makeSoftShadowTexture,
   pennantGeometry,
   buntingPoleGeometry,
   startArchGeometry,
@@ -86,6 +87,44 @@ function makeBannerTexture(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
+  return texture;
+}
+
+/** Vertical REC banner for the bunting poles — plum field, gold R, swallowtail cut. */
+function makePoleBannerTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 336;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#4a1c73';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(canvas.width, 0);
+    ctx.lineTo(canvas.width, canvas.height);
+    ctx.lineTo(canvas.width / 2, canvas.height - 44);
+    ctx.lineTo(0, canvas.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffc94d';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 66);
+    ctx.fillStyle = '#ffc94d';
+    ctx.font = '900 92px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('R', canvas.width / 2, 118);
+    ctx.font = '800 19px Arial, sans-serif';
+    ctx.fillText('REC', canvas.width / 2, 196);
+    ctx.fillStyle = '#ff6b57';
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, 246, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
@@ -204,6 +243,7 @@ function ProceduralWorld({
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const bounds = useMemo(() => getElevationBounds(campus.elevation), [campus.elevation]);
   const bannerTexture = useMemo(() => makeBannerTexture(), []);
+  const softShadowTex = useMemo(() => makeSoftShadowTexture(), []);
   const geos = useMemo(() => {
     const trunk = new THREE.CylinderGeometry(0.17, 0.32, 3.2, 5);
     trunk.translate(0, 1.6, 0);
@@ -388,7 +428,7 @@ function ProceduralWorld({
         <meshStandardMaterial color="#4f8350" flatShading roughness={0.92} />
       </instancedMesh>
       <instancedMesh ref={shadowRef} args={[geos.shadow, undefined, MAX_SHADOW_POOL]} frustumCulled={false} renderOrder={1}>
-        <meshBasicMaterial color="#18220f" transparent opacity={0.22} depthWrite={false} />
+        <meshBasicMaterial map={softShadowTex} transparent opacity={0.6} depthWrite={false} />
       </instancedMesh>
       {OBSTACLE_POOL_KINDS.map((kind) => (
         <instancedMesh
@@ -508,26 +548,34 @@ function RouteDressing({
   const archRef = useRef<THREE.Group>(null);
   const pennantRef = useRef<THREE.InstancedMesh>(null);
   const poleRef = useRef<THREE.InstancedMesh>(null);
+  const poleBannerRef = useRef<THREE.InstancedMesh>(null);
   const cheerRef = useRef<THREE.InstancedMesh>(null);
   const builtKey = useRef('');
   const cheerBase = useRef<CheerBase[]>([]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const dashTexture = useMemo(() => makeDashTexture(), []);
   const archBannerTexture = useMemo(() => makeArchBannerTexture(), []);
-  const geos = useMemo(() => ({
-    arch: startArchGeometry(),
-    pennant: pennantGeometry(),
-    pole: buntingPoleGeometry(),
-    cheer: cheerStudentGeometry(),
-    bannerPlane: new THREE.PlaneGeometry(5.9, 0.72),
-  }), []);
+  const poleBannerTex = useMemo(() => makePoleBannerTexture(), []);
+  const geos = useMemo(() => {
+    const poleBanner = new THREE.PlaneGeometry(0.85, 2.2);
+    poleBanner.translate(0, -1.1, 0); // hang below the pole top
+    return {
+      arch: startArchGeometry(),
+      pennant: pennantGeometry(),
+      pole: buntingPoleGeometry(),
+      cheer: cheerStudentGeometry(),
+      bannerPlane: new THREE.PlaneGeometry(5.9, 0.72),
+      poleBanner,
+    };
+  }, []);
   const flagColors = useMemo(() => ['#ff6b57', '#ffd34b', '#4fb8a5', '#ff8fd2', '#8b5cc7', '#6bcbef'].map((c) => new THREE.Color(c)), []);
 
   useEffect(() => () => {
     Object.values(geos).forEach((g) => g.dispose());
     dashTexture.dispose();
     archBannerTexture.dispose();
-  }, [geos, dashTexture, archBannerTexture]);
+    poleBannerTex.dispose();
+  }, [geos, dashTexture, archBannerTexture, poleBannerTex]);
 
   useFrame(() => {
     const state = runtime.current;
@@ -580,6 +628,7 @@ function RouteDressing({
       // Bunting + cheer squads at every landmark past the start.
       const pennants: { x: number; y: number; z: number; yaw: number; color: THREE.Color }[] = [];
       const poles: { x: number; y: number; z: number }[] = [];
+      const poleBanners: { x: number; y: number; z: number; yaw: number }[] = [];
       const cheer: CheerBase[] = [];
       let flagIndex = 0;
       for (const cue of route.landmarkCues) {
@@ -597,6 +646,15 @@ function RouteDressing({
         const rightTopY = sampleWorldHeight(campus, right.x, right.z) + 4.3;
         poles.push({ x: left.x, y: sampleWorldHeight(campus, left.x, left.z), z: left.z });
         poles.push({ x: right.x, y: sampleWorldHeight(campus, right.x, right.z), z: right.z });
+        // REC banners hang from each pole, facing the road (signature dressing)
+        poleBanners.push({
+          x: left.x + rx * 0.1, y: sampleWorldHeight(campus, left.x, left.z) + 4.22, z: left.z + rz * 0.1,
+          yaw: Math.atan2(rx, rz),
+        });
+        poleBanners.push({
+          x: right.x - rx * 0.1, y: sampleWorldHeight(campus, right.x, right.z) + 4.22, z: right.z - rz * 0.1,
+          yaw: Math.atan2(-rx, -rz),
+        });
         const spanYaw = Math.atan2(-(right.z - left.z), right.x - left.x);
         for (let i = 0; i < 9; i += 1) {
           const t = i / 8;
@@ -629,6 +687,18 @@ function RouteDressing({
         });
         poleRef.current.instanceMatrix.needsUpdate = true;
         poleRef.current.computeBoundingSphere();
+      }
+      if (poleBannerRef.current) {
+        poleBannerRef.current.count = poleBanners.length;
+        poleBanners.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          poleBannerRef.current?.setMatrixAt(i, dummy.matrix);
+        });
+        poleBannerRef.current.instanceMatrix.needsUpdate = true;
+        poleBannerRef.current.computeBoundingSphere();
       }
       if (pennantRef.current) {
         pennantRef.current.count = pennants.length;
@@ -698,6 +768,9 @@ function RouteDressing({
       </group>
       <instancedMesh ref={poleRef} args={[geos.pole, undefined, 40]} frustumCulled={false}>
         <meshStandardMaterial vertexColors roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh ref={poleBannerRef} args={[geos.poleBanner, undefined, 16]} frustumCulled={false}>
+        <meshBasicMaterial map={poleBannerTex} transparent alphaTest={0.4} side={THREE.DoubleSide} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={pennantRef} args={[geos.pennant, undefined, 90]} frustumCulled={false}>
         <meshBasicMaterial vertexColors side={THREE.DoubleSide} />
@@ -918,12 +991,21 @@ function FollowCamera({
       candidate.set(state.positionX + fx * 3.4 + rx * 2.2, y + 1.9, state.positionZ + fz * 3.4 + rz * 2.2);
       desiredLook.set(state.positionX, y + 1.1, state.positionZ);
     } else {
-      // Chase: closer and lower than the old framing, shoulder follows the lane.
-      const options = [
-        { back: 7.4, height: 3.0 },
-        { back: 6.2, height: 4.1 },
-        { back: 5.2, height: 5.4 },
-      ];
+      // Chase: shoulder follows the lane. Portrait phones get a wider, higher
+      // framing so the road ahead dominates and the runner stays small —
+      // in portrait the horizontal FOV collapses, so distance restores it.
+      const portrait = state3.viewport.aspect < 0.85;
+      const options = portrait
+        ? [
+            { back: 9.4, height: 3.7 },
+            { back: 8.0, height: 4.8 },
+            { back: 6.6, height: 6.0 },
+          ]
+        : [
+            { back: 7.4, height: 3.0 },
+            { back: 6.2, height: 4.1 },
+            { back: 5.2, height: 5.4 },
+          ];
       let foundClear = false;
       const shoulder = state.pathLanePosition * 0.55;
       for (const option of options) {
@@ -947,10 +1029,11 @@ function FollowCamera({
         }
       }
       if (!foundClear) candidate.set(state.positionX - fx * 4.6, y + 7.6, state.positionZ - fz * 4.6);
+      const lookAhead = portrait ? 13.5 : 11;
       desiredLook.set(
-        state.positionX + smoothLookDir.current.x * 11,
+        state.positionX + smoothLookDir.current.x * lookAhead,
         y + 1.35,
-        state.positionZ + smoothLookDir.current.z * 11
+        state.positionZ + smoothLookDir.current.z * lookAhead
       );
     }
 
@@ -1045,9 +1128,10 @@ function GameWorldComponent({
         gl.setClearColor('#a9c5ce', 1);
       }}
     >
-      <fog attach="fog" args={['#b7d3da', 60, 360]} />
       <FrameTimeMonitor onLowQuality={() => setLowQuality(true)} />
       <Sky lighting={lighting} shadowsEnabled={false} />
+      {/* After Sky so the game fog (warm haze, nearer falloff) wins over the dome's wide fog */}
+      <fog attach="fog" args={[lighting.fogColor, 85, 430]} />
       <Ground elevation={campus.elevation} areas={campus.areas} paths={campus.paths} receiveShadow={false} />
       <Paths paths={campus.paths} elevation={campus.elevation} route={null} laneGrammar />
       <Buildings

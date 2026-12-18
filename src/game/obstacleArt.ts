@@ -3,6 +3,31 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ObstacleKind, PickupKind } from './procedural';
 
 /**
+ * Soft radial blob-shadow texture (canvas gradient). Shared by obstacle
+ * shadows, trees, and the player/chaser contact shadows so grounding reads
+ * soft and photographic instead of hard-edged discs. RGB is warm near-black;
+ * the alpha falls off to zero at the rim.
+ */
+export function makeSoftShadowTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(24, 18, 12, 0.62)');
+    grad.addColorStop(0.55, 'rgba(24, 18, 12, 0.34)');
+    grad.addColorStop(1, 'rgba(24, 18, 12, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
  * Composed, vertex-coloured low-poly props for the runner.
  *
  * Each kind is merged into ONE BufferGeometry (meshoptimizer-style: merge

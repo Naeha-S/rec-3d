@@ -22,19 +22,17 @@ export function TimeControls({
   onTogglePlay,
 }: TimeControlsProps) {
   return (
-    <div className="pointer-events-auto flex w-full sm:w-auto items-center gap-2.5 rounded-full border-2 border-[#35144e] bg-[#fffaf0]/95 px-3 py-1.5 shadow-[0_4px_0_#35144e,0_10px_24px_rgba(34,16,51,0.25)] backdrop-blur">
+    <div className="pointer-events-auto flex w-full sm:w-auto items-center gap-2.5 rounded-md bg-[#fafaf9]/95 border border-zinc-900/14 px-2.5 py-1.5 shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
       <button
         type="button"
         onClick={onTogglePlay}
         aria-label={playing ? 'Pause solar time animation' : 'Play solar time animation'}
-        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#35144e] shadow-[0_2px_0_#35144e] transition hover:-translate-y-px ${
-          playing ? 'bg-[#662793] text-[#ffd34b]' : 'bg-[#ffc94d] text-[#35144e]'
-        }`}
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-zinc-900 text-white hover:bg-zinc-700 transition-colors"
       >
-        {playing ? <Pause className="h-3 w-3" /> : <Play className="ml-0.5 h-3 w-3" />}
+        {playing ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5 ml-0.5" />}
       </button>
 
-      <span className="w-12 shrink-0 text-center text-xs font-black tabular-nums text-[#35144e]">
+      <span className="w-11 shrink-0 text-xs font-semibold tabular-nums text-zinc-900">
         {formatHourLabel(hour)}
       </span>
 
@@ -49,7 +47,7 @@ export function TimeControls({
         className="arch-slider min-w-20 sm:w-28 flex-1"
       />
 
-      <div className="flex shrink-0 items-center gap-1 border-l border-[#35144e]/12 pl-2.5">
+      <div className="flex items-center gap-0.5 shrink-0 border-l border-zinc-900/10 pl-2">
         {PRESETS.map(({ id, title, hour: presetHour, Icon }) => {
           const active = Math.abs(hour - presetHour) < 0.35;
           return (
@@ -59,10 +57,10 @@ export function TimeControls({
               title={title}
               onClick={() => onChangeHour(presetHour)}
               aria-label={`Set campus sun to ${title} (${formatHourLabel(presetHour)})`}
-              className={`rounded-full p-1.5 transition ${
+              className={`rounded-[3px] p-1 transition-colors ${
                 active
-                  ? 'bg-gradient-to-r from-[#662793] to-[#411c68] text-[#ffd34b] shadow-[0_2px_0_#2a0f45]'
-                  : 'text-[#96789f] hover:bg-[#f3e8ff] hover:text-[#35144e]'
+                  ? 'bg-zinc-900 text-white'
+                  : 'text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />

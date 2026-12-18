@@ -11,6 +11,7 @@ import {
   Eye,
   Landmark,
   Map as MapIcon,
+  MapPin,
   Pause,
   PersonStanding,
   Play,
@@ -99,6 +100,7 @@ import {
 } from './game/world';
 import './index.css';
 import './game/run.css';
+import './ui/chrome.css';
 
 const PROFILE_KEY = 'rec-run-profile-v1';
 const BEST_KEY = 'rec-run-best-v1';
@@ -781,71 +783,76 @@ function GameHeader({
   if (phase === 'playing' || phase === 'countdown') {
     const care = Math.max(0, Math.round(stats.careMeter));
     return (
-      <>
-        <div className="run-hud" aria-label="Run stats">
-          <div className="run-hud-score">
-            <span>Score</span>
+      <div className="run-hud2" aria-label="Run stats">
+        <div className="run-hud2-left">
+          <div className="run-hud2-brand" aria-hidden="true">
+            <span>R</span> REC RUN
+          </div>
+          <div className="run-hud2-score">
             <strong>{formatNumber(stats.score)}</strong>
-            {stats.multiplier > 1 && (
-              <em className="run-hud-mult">×{stats.multiplier} · combo {stats.combo}</em>
-            )}
-            <div className="run-hud-combo" aria-hidden="true">
-              <i style={{ width: `${Math.round(stats.comboFraction * 100)}%` }} />
-            </div>
+            <span>{formatDistance(stats.distance)}</span>
           </div>
-          <div className="run-hud-progress">
-            <div className="run-hud-chapter">
-              <span>Chapter {stats.chapter}</span>
-              <b>{stats.circuitName}</b>
+          {stats.multiplier > 1 && (
+            <div className="run-hud2-combo">
+              <span>×{stats.multiplier} · combo {stats.combo}</span>
+              <i aria-hidden="true"><b style={{ width: `${Math.round(stats.comboFraction * 100)}%` }} /></i>
             </div>
-            <div className="run-progress-track" aria-hidden="true">
-              <i className="run-progress-fill" style={{ width: `${Math.round(stats.routeProgress * 100)}%` }} />
-              {stats.landmarks.map((lm, i) => (
-                <span
-                  key={`${lm.name}-${i}`}
-                  className={`run-progress-dot${stats.routeProgress >= lm.fraction ? ' is-hit' : ''}`}
-                  style={{ left: `${Math.round(lm.fraction * 1000) / 10}%` }}
-                  title={lm.name}
-                />
-              ))}
-              <span className="run-progress-head" style={{ left: `${Math.round(stats.routeProgress * 1000) / 10}%` }} />
-            </div>
-            <div className="run-hud-next">
-              <span>Next · {stats.nextLandmark}</span>
-              <b>{formatDistance(stats.nextLandmarkDistance)}</b>
-              <span className="run-hud-dist">{formatDistance(stats.distance)}</span>
-            </div>
+          )}
+        </div>
+
+        <div className="run-hud2-progress" aria-hidden="true">
+          <span>CHAPTER {stats.chapter} · {stats.circuitName.toUpperCase()}</span>
+          <div className="run-hud2-track">
+            <i className="run-hud2-fill" style={{ width: `${Math.round(stats.routeProgress * 100)}%` }} />
+            {stats.landmarks.map((lm, i) => (
+              <span
+                key={`${lm.name}-${i}`}
+                className={`run-hud2-dot${stats.routeProgress >= lm.fraction ? ' is-hit' : ''}`}
+                style={{ left: `${Math.round(lm.fraction * 1000) / 10}%` }}
+                title={lm.name}
+              />
+            ))}
+            <span className="run-hud2-head" style={{ left: `${Math.round(stats.routeProgress * 1000) / 10}%` }} />
           </div>
-          <div className="run-hud-right">
-            <span className="run-hud-coins" aria-label={`${formatNumber(stats.coins)} campus coins`}>
-              <Coins size={15} aria-hidden="true" />{formatNumber(stats.coins)}
+        </div>
+
+        <div className="run-hud2-right">
+          <div className="run-hud2-tools">
+            <span className="run-hud2-coins" aria-label={`${formatNumber(stats.coins)} campus coins`}>
+              <Coins size={14} aria-hidden="true" />{formatNumber(stats.coins)}
             </span>
-            {stats.shield && <span className="run-hud-chip is-od"><i />OD cover</span>}
-            {stats.scoreBoost && <span className="run-hud-chip is-club"><i />2× score</span>}
-            {stats.speedBoost && <span className="run-hud-chip is-hack"><i />Burst</span>}
+            {stats.shield && <span className="run-hud2-pow is-od" title="OD cover active" aria-label="OD cover active"><ShieldCheck size={13} /></span>}
+            {stats.scoreBoost && <span className="run-hud2-pow is-club" title="Club event — double score" aria-label="Double score active"><Star size={13} /></span>}
+            {stats.speedBoost && <span className="run-hud2-pow is-hack" title="Hackathon burst" aria-label="Speed burst active"><Zap size={13} /></span>}
             <button
               type="button"
-              className={`run-hud-iconbtn${musicEnabled ? '' : ' is-muted'}`}
+              className={`run-hud2-iconbtn${musicEnabled ? '' : ' is-muted'}`}
               onClick={onToggleMusic}
               aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'}
               aria-pressed={musicEnabled}
               data-no-swipe="true"
             >
-              {musicEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              {musicEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
             {phase === 'playing' && (
-              <button type="button" className="run-hud-iconbtn is-pause" onClick={onPause} aria-label="Pause run" data-no-swipe="true">
-                <Pause size={17} fill="currentColor" />
+              <button type="button" className="run-hud2-iconbtn" onClick={onPause} aria-label="Pause run" data-no-swipe="true">
+                <Pause size={15} fill="currentColor" />
               </button>
             )}
           </div>
+          <div className={`run-care2${care < 40 ? ' is-danger' : ''}`} role="img" aria-label={`Student Care ${care} percent; the chaser is closing in`}>
+            <Eye size={13} aria-hidden="true" />
+            <span className="run-care2-bar" aria-hidden="true"><i style={{ width: `${care}%` }} /></span>
+            <b>{care}</b>
+          </div>
         </div>
-        <div className={`run-care${care < 40 ? ' is-danger' : ''}`} aria-label={`Student Care ${care} percent; the chaser is closing in`}>
-          <span className="run-care-label"><Eye size={13} aria-hidden="true" /> Student Care</span>
-          <div className="run-care-track"><i style={{ height: `${care}%` }} /></div>
-          <b>{care}</b>
+
+        <div className="run-hud2-next">
+          <MapPin size={11} aria-hidden="true" />
+          <span>{stats.nextLandmark}</span>
+          <b>{formatDistance(stats.nextLandmarkDistance)}</b>
         </div>
-      </>
+      </div>
     );
   }
   return (
@@ -854,7 +861,7 @@ function GameHeader({
         <span className="run-brand-mark">R</span>
         <span className="run-brand-name"><strong>REC RUN</strong><small>Rajalakshmi Engineering College</small></span>
       </div>
-      <span className="run-topbar-loc"><span className="run-loc-dot" /> Thandalam · 12:30 PM <Sun size={13} aria-hidden="true" /></span>
+      <span className="run-topbar-loc"><span className="run-loc-dot" /> Thandalam · 4:33 PM <Sun size={13} aria-hidden="true" /></span>
       <button
         type="button"
         className="run-topbar-btn is-ranks"
@@ -1015,6 +1022,7 @@ function GameOverlays({
   return (
     <>
       <div className={`scene-tone${inRun ? ' is-playing' : ''}`} aria-hidden="true" />
+      {inRun && <div className="run-vignette" aria-hidden="true" />}
       {inRun && stats.speedBoost && <div className="run-speedlines" aria-hidden="true" />}
       {!!(inRun && stats.careMeter < 40) && <div className="run-danger-vignette" aria-hidden="true" />}
       <GameHeader phase={phase} stats={stats} onPause={onPause} onOpenMap={onOpenMap} musicEnabled={musicEnabled} onToggleMusic={onToggleMusic} onOpenLeaderboard={onOpenLeaderboard} />
@@ -1089,7 +1097,8 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     [gender, year]
   );
   const lighting = useMemo(
-    () => computeLightingState(12.35, campus?.meta.origin ?? [80.0036, 13.0088], '2026-12-13'),
+    // Golden-hour key light for the run — warm sun, long sky gradient (the map keeps its own time).
+    () => computeLightingState(16.55, campus?.meta.origin ?? [80.0036, 13.0088], '2026-12-13'),
     [campus]
   );
 

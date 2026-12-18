@@ -20,8 +20,6 @@ import { TimeControls } from './ui/TimeControls';
 import { Chips } from './ui/Chips';
 import { Loader } from './ui/Loader';
 import { About } from './ui/About';
-import { Leaderboard } from './ui/Leaderboard';
-import './ui/chrome.css';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
@@ -55,7 +53,6 @@ export function CampusMap() {
   const [quality, setQuality] = useState<QualityMode>('auto');
   const [showLabels, setShowLabels] = useState(true);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<BuildingCategory | 'all'>('all');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -401,10 +398,10 @@ export function CampusMap() {
             left: Math.min(window.innerWidth - 220, hoverPos.x + 14),
             top: Math.max(12, hoverPos.y - 12),
           }}
-          className="pointer-events-none fixed z-30 max-w-56 rounded-xl border-2 border-[#35144e] bg-[#fffaf0]/97 px-2.5 py-1.5 text-xs text-[#35144e] shadow-[0_3px_0_#35144e,0_8px_16px_rgba(34,16,51,0.3)]"
+          className="pointer-events-none fixed z-30 max-w-56 rounded-[4px] bg-zinc-900/94 px-2.5 py-1.5 text-xs text-white shadow-sm"
         >
-          <div className="font-black leading-snug">{hoveredBuilding.name}</div>
-          <div className="text-[10px] font-bold capitalize tabular-nums text-[#96789f]">
+          <div className="font-medium leading-snug">{hoveredBuilding.name}</div>
+          <div className="text-[10px] text-zinc-300 capitalize tabular-nums">
             {hoveredBuilding.cat} · {hoveredBuilding.levels}F · {hoveredBuilding.height_m.toFixed(0)} m
           </div>
         </div>
@@ -443,65 +440,63 @@ export function CampusMap() {
             {currentTourStop && (
               <section
                 aria-label="Orientation tour stop"
-                className="chrome-anim-up pointer-events-auto w-full max-w-[calc(100vw-1.25rem)] sm:w-80 overflow-hidden rounded-[1.35rem] border-2 border-[#35144e] bg-[#fffaf0]/97 shadow-[0_4px_0_#35144e,0_14px_30px_rgba(34,16,51,0.28)]"
+                className="pointer-events-auto w-full max-w-[calc(100vw-1.25rem)] sm:w-80 rounded-md bg-[#fafaf9]/95 p-3 border border-zinc-900/14 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
               >
-                <div className="p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#35144e] px-2.5 py-1 text-[10px] font-black tabular-nums uppercase tracking-wider text-[#ffd34b]">
-                      Stop {String(currentTourStop.index + 1).padStart(2, '0')} /{' '}
-                      {String(tourStops.length).padStart(2, '0')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTourIndex(null)}
-                      aria-label="Exit guided tour (Escape)"
-                      className="grid h-7 w-7 place-items-center rounded-full bg-[#f3e8ff] text-[#6b2d8f] transition hover:bg-[#ffd9d2]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold tabular-nums uppercase tracking-wider text-zinc-500">
+                    Stop {String(currentTourStop.index + 1).padStart(2, '0')} /{' '}
+                    {String(tourStops.length).padStart(2, '0')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTourIndex(null)}
+                    aria-label="Exit guided tour (Escape)"
+                    className="rounded p-0.5 text-zinc-400 hover:text-zinc-800"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <h3 className="mt-1 text-sm font-semibold text-zinc-900">
+                  {currentTourStop.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                  {currentTourStop.summary}
+                </p>
+
+                <div className="mt-2.5 pt-2 border-t border-zinc-900/10 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => goToTourStop(currentTourStop.index - 1)}
+                    aria-label="Previous tour stop"
+                    className="inline-flex items-center gap-0.5 rounded-[3px] border border-zinc-900/14 bg-white px-2 py-1 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>Prev</span>
+                  </button>
+
+                  <div className="flex items-center gap-1" aria-hidden="true">
+                    {tourStops.map((s) => (
+                      <span
+                        key={s.index}
+                        className={`h-1 rounded-full transition-all ${
+                          s.index === currentTourStop.index
+                            ? 'w-3.5 bg-zinc-900'
+                            : 'w-1 bg-zinc-300'
+                        }`}
+                      />
+                    ))}
                   </div>
 
-                  <h3 className="mt-2 text-sm font-black text-[#35144e]">
-                    {currentTourStop.title}
-                  </h3>
-                  <p className="mt-1 text-xs font-semibold leading-relaxed text-[#6b5578]">
-                    {currentTourStop.summary}
-                  </p>
-
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t-2 border-dashed border-[#35144e]/12 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => goToTourStop(currentTourStop.index - 1)}
-                      aria-label="Previous tour stop"
-                      className="inline-flex items-center gap-0.5 rounded-full border-2 border-[#35144e]/15 bg-white px-2.5 py-1.5 text-xs font-black text-[#35144e] transition hover:border-[#35144e]/35"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      <span>Prev</span>
-                    </button>
-
-                    <div className="flex items-center gap-1" aria-hidden="true">
-                      {tourStops.map((s) => (
-                        <span
-                          key={s.index}
-                          className={`h-1.5 rounded-full transition-all ${
-                            s.index === currentTourStop.index
-                              ? 'w-4 bg-[#6b2d8f]'
-                              : 'w-1.5 bg-[#e3cff2]'
-                          }`}
-                        />
-                      ))}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => goToTourStop(currentTourStop.index + 1)}
-                      aria-label="Next tour stop"
-                      className="inline-flex items-center gap-0.5 rounded-full border-2 border-[#35144e] bg-gradient-to-r from-[#662793] to-[#411c68] px-3 py-1.5 text-xs font-black text-[#ffd34b] shadow-[0_2px_0_#2a0f45] transition hover:-translate-y-px"
-                    >
-                      <span>Next</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => goToTourStop(currentTourStop.index + 1)}
+                    aria-label="Next tour stop"
+                    className="inline-flex items-center gap-0.5 rounded-[3px] bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </section>
             )}
@@ -510,63 +505,62 @@ export function CampusMap() {
             {selectedBuilding && !currentTourStop && (
               <section
                 aria-label="Selected building details"
-                className="chrome-anim-up pointer-events-auto w-full max-w-[calc(100vw-1.25rem)] sm:w-80 overflow-hidden rounded-[1.35rem] border-2 border-[#35144e] bg-[#fffaf0]/97 shadow-[0_4px_0_#35144e,0_14px_30px_rgba(34,16,51,0.28)]"
+                className="pointer-events-auto w-full max-w-[calc(100vw-1.25rem)] sm:w-80 rounded-md bg-[#fafaf9]/95 p-3 border border-zinc-900/14 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
               >
-                <div className="p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[10px] tabular-nums text-[#96789f]">
-                        <span className="rounded-full bg-[#f3e8ff] px-2 py-0.5 font-black uppercase tracking-wider text-[#6b2d8f]">
-                          {selectedBuilding.cat}
-                        </span>
-                        <span>
-                          {selectedBuilding.levels}F · {selectedBuilding.height_m.toFixed(0)} m
-                        </span>
-                      </div>
-                      <h3 className="mt-1 text-sm font-black text-[#35144e]">
-                        {selectedBuilding.name}
-                      </h3>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] tabular-nums text-zinc-500">
+                      <span className="uppercase tracking-wider font-medium text-zinc-600">
+                        {selectedBuilding.cat}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        {selectedBuilding.levels}F · {selectedBuilding.height_m.toFixed(0)} m
+                      </span>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(null)}
-                      aria-label="Close building details"
-                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f3e8ff] text-[#6b2d8f] transition hover:bg-[#ffd9d2]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
+                    <h3 className="mt-0.5 text-sm font-semibold text-zinc-900">
+                      {selectedBuilding.name}
+                    </h3>
                   </div>
 
-                  {selectedBuilding.rooms.length > 0 && (
-                    <div className="mt-2 max-h-26 overflow-y-auto border-t border-zinc-900/10 pt-2">
-                      <div className="flex flex-wrap gap-1">
-                        {selectedBuilding.rooms.map((room) => (
-                          <span
-                            key={room}
-                            className="rounded-full border border-[#35144e]/12 bg-white px-2 py-0.5 text-[11px] font-bold text-[#6b5578]"
-                          >
-                            {room}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {selectedBuilding.id !== 'main-gate' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRouteFromId('main-gate');
-                        setRouteToId(selectedBuilding.id);
-                        setRouteOpen(true);
-                      }}
-                      className="mt-2.5 w-full rounded-xl border-2 border-[#35144e] bg-gradient-to-r from-[#662793] to-[#411c68] px-3 py-2 text-xs font-black text-[#ffd34b] shadow-[0_2px_0_#2a0f45] transition hover:-translate-y-px"
-                    >
-                      Directions from Main Gate
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    aria-label="Close building details"
+                    className="rounded p-0.5 text-zinc-400 hover:text-zinc-800"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
+
+                {selectedBuilding.rooms.length > 0 && (
+                  <div className="mt-2 max-h-26 overflow-y-auto border-t border-zinc-900/10 pt-2">
+                    <div className="flex flex-wrap gap-1">
+                      {selectedBuilding.rooms.map((room) => (
+                        <span
+                          key={room}
+                          className="rounded-[3px] border border-zinc-900/10 bg-white px-1.5 py-0.5 text-[11px] text-zinc-700"
+                        >
+                          {room}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedBuilding.id !== 'main-gate' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRouteFromId('main-gate');
+                      setRouteToId(selectedBuilding.id);
+                      setRouteOpen(true);
+                    }}
+                    className="mt-2.5 w-full rounded-[4px] bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 transition-colors"
+                  >
+                    Directions from Main Gate
+                  </button>
+                )}
               </section>
             )}
           </div>
@@ -592,7 +586,6 @@ export function CampusMap() {
               }
               onOpenAbout={() => setAboutOpen(true)}
               northDeg={campus.meta.north_deg}
-              onOpenLeaderboard={() => setLeaderboardOpen(true)}
             />
           </div>
         </div>
@@ -625,8 +618,8 @@ export function CampusMap() {
           </div>
 
           {/* Mandatory ODbL OpenStreetMap Attribution Footer */}
-          <footer className="pointer-events-auto flex items-center justify-between text-[10px] text-[#35144e]">
-            <span className="inline-flex items-center rounded-full border-2 border-[#35144e] bg-[#fffaf0]/95 px-2 py-0.5 shadow-[0_2px_0_#35144e]">
+          <footer className="pointer-events-auto flex items-center justify-between text-[10px] text-zinc-700">
+            <span className="inline-flex items-center rounded-[3px] bg-[#fafaf9]/90 border border-zinc-900/10 px-1.5 py-0.5">
               <img
                 src="./rec-logo.png"
                 alt="Rajalakshmi Engineering College"
@@ -638,14 +631,14 @@ export function CampusMap() {
                 href="https://www.linkedin.com/in/naeha-s/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-full border-2 border-[#35144e] bg-[#fffaf0]/90 px-2.5 py-1 font-bold shadow-[0_2px_0_#35144e] transition hover:text-[#6b2d8f]"
+                className="rounded-[3px] bg-[#fafaf9]/85 border border-zinc-900/10 px-2 py-0.5 text-zinc-700 hover:text-zinc-950 hover:underline"
               >
                 Dev: Naeha S
               </a>
               <button
                 type="button"
                 onClick={() => setAboutOpen(true)}
-                className="rounded-full border-2 border-[#35144e] bg-[#fffaf0]/90 px-2.5 py-1 font-bold shadow-[0_2px_0_#35144e] transition hover:text-[#6b2d8f]"
+                className="rounded-[3px] bg-[#fafaf9]/85 border border-zinc-900/10 px-2 py-0.5 text-zinc-700 hover:text-zinc-950 hover:underline"
               >
                 © OpenStreetMap contributors, ODbL
               </button>
@@ -661,10 +654,7 @@ export function CampusMap() {
         meta={campus.meta}
         buildingCount={campus.buildings.length}
         roomCount={totalRooms}
-        onOpenLeaderboard={() => setLeaderboardOpen(true)}
       />
-
-      <Leaderboard open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />
     </main>
   );
 }
