@@ -1,0 +1,95 @@
+/*
+ * Shared chrome animations for the auxiliary screens (onboarding,
+ * leaderboard, loaders). Imported by CampusMap.tsx (statically bundled
+ * with the app shell, so it is present on both map and run views).
+ * Everything here is additive: classes are only used by the new/dynamic
+ * passages, never required by the map scene itself.
+ */
+
+@keyframes chrome-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes chrome-pop {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes chrome-blob-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(40px, -30px) scale(1.12); }
+}
+
+@keyframes chrome-blob-b {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  50% { transform: translate(-50px, 24px) scale(0.94); }
+}
+
+@keyframes chrome-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes chrome-podium {
+  from { opacity: 0; transform: translateY(18px) scaleY(0.8); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+@keyframes chrome-row-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes chrome-route-dash {
+  to { stroke-dashoffset: -24; }
+}
+
+.chrome-anim-up {
+  animation: chrome-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chrome-anim-pop {
+  animation: chrome-pop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.chrome-blob-a {
+  animation: chrome-blob-a 11s ease-in-out infinite;
+}
+
+.chrome-blob-b {
+  animation: chrome-blob-b 13s ease-in-out infinite;
+}
+
+.chrome-skeleton {
+  background: linear-gradient(100deg, rgba(74, 28, 115, 0.08) 40%, rgba(74, 28, 115, 0.16) 50%, rgba(74, 28, 115, 0.08) 60%);
+  background-size: 200% 100%;
+  animation: chrome-shimmer 1.4s linear infinite;
+}
+
+.chrome-podium-card {
+  transform-origin: bottom;
+  animation: chrome-podium 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.chrome-row-in {
+  animation: chrome-row-in 0.35s ease both;
+}
+
+.chrome-route-line {
+  stroke-dasharray: 6 6;
+  animation: chrome-route-dash 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome-anim-up,
+  .chrome-anim-pop,
+  .chrome-blob-a,
+  .chrome-blob-b,
+  .chrome-skeleton,
+  .chrome-podium-card,
+  .chrome-row-in,
+  .chrome-route-line {
+    animation: none;
+  }
+}

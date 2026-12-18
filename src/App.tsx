@@ -5,7 +5,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BadgeCheck,
+  ChevronLeft,
   Coins,
+  Eye,
+  Landmark,
   Map as MapIcon,
   Pause,
   PersonStanding,
@@ -15,6 +19,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  Trophy,
   UserRound,
   Volume2,
   VolumeX,
@@ -26,6 +31,16 @@ import { CampusLoadError, loadCampusData } from './data/load';
 import { computeLightingState } from './logic/solar';
 import { buildPathGraph, type PathGraph } from './logic/route';
 import { CampusMap } from './CampusMap';
+import { Leaderboard } from './ui/Leaderboard';
+import {
+  PLAYER_NAME_MAX,
+  claimName,
+  getDeviceId,
+  getPlayer,
+  submitRun,
+  usePlayer,
+  validatePlayerName,
+} from './profile/identity';
 import { GameWorld } from './game/GameWorld';
 import { advancePathCursor, findPathStart, getPathPose } from './game/pathMovement';
 import {
@@ -40,7 +55,20 @@ import {
   type CircuitRoute,
   type CircuitSet,
 } from './game/circuits';
-import { setBackgroundMusic, stopBackgroundMusic } from './game/music';
+import {
+  playCheckpoint,
+  playCoin,
+  playCountdown,
+  playJump,
+  playLand,
+  playLevelComplete,
+  playNearMiss,
+  playPowerup,
+  playSlide,
+  playStumble,
+  setBackgroundMusic,
+  stopBackgroundMusic,
+} from './game/music';
 import { type PickupKind, type ObstacleKind } from './game/procedural';
 import {
   JUMP_DURATION,
@@ -70,6 +98,7 @@ import {
   type WorldCollisionField,
 } from './game/world';
 import './index.css';
+import './game/run.css';
 
 const PROFILE_KEY = 'rec-run-profile-v1';
 const BEST_KEY = 'rec-run-best-v1';
@@ -86,9 +115,12 @@ function moveToward(current: number, target: number, maxDelta: number): number {
 function readProfile(): RunnerProfile | null {
   try {
     const value = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null') as Partial<RunnerProfile> | null;
-    if (!value || !['woman', 'man', 'nonbinary'].includes(String(value.gender))) return null;
+    if (!value) return null;
+    // Legacy saves stored the third persona as 'nonbinary' — now Aadhi, the mascot.
+    const rawGender = String(value.gender) === 'nonbinary' ? 'aadhi' : String(value.gender);
+    if (!['woman', 'man', 'aadhi'].includes(rawGender)) return null;
     if (![1, 2, 3, 4].includes(Number(value.year))) return null;
-    return { gender: value.gender as RunnerGender, year: value.year as StudentYear };
+    return { gender: rawGender as RunnerGender, year: value.year as StudentYear };
   } catch {
     return null;
   }
@@ -202,7 +234,44 @@ function createRuntime(
     stumbleCooldownUntil: 0,
     nearestLandmarkId: '',
     lastLandmarkCallout: '',
+    combo: 0,
+    bestCombo: 0,
+    comboUntil: 0,
+    nearMisses: 0,
+    obstaclesCleared: 0,
+    judgedHazards: new Set(),
+    landedAt: -10,
+    jumpedAt: -10,
+    slidAt: -10,
+    stumbleAt: -10,
+    boostKickAt: -10,
+    celebrationAt: -10,
+    landmarkPassAt: -10,
+    jumpBufferedUntil: 0,
+    slideBufferedUntil: 0,
+    countdownT: 2.1,
+    lastCountdownShown: 3,
+    stridePhase: 0,
+    lastPickupKind: null,
+    lastPickupAt: -10,
+    lastPickupX: 0,
+    lastPickupZ: 0,
   };
+}
+
+function comboMultiplier(combo: number): number {
+  if (combo >= 24) return 5;
+  if (combo >= 16) return 4;
+  if (combo >= 10) return 3;
+  if (combo >= 5) return 2;
+  return 1;
+}
+
+function starsForRun(distance: number, coins: number): number {
+  if (distance >= 2500 && coins >= 80) return 3;
+  if (distance >= 1200 && coins >= 40) return 2;
+  if (distance >= 400) return 1;
+  return 0;
 }
 
 function emptyStats(): RunStats {
@@ -224,6 +293,18 @@ function emptyStats(): RunStats {
     toast: '',
     hitFlash: false,
     newBest: false,
+    chapter: 1,
+    routeProgress: 0,
+    routeLength: 0,
+    landmarks: [],
+    combo: 0,
+    bestCombo: 0,
+    multiplier: 1,
+    comboFraction: 0,
+    nearMisses: 0,
+    obstaclesCleared: 0,
+    stars: 0,
+    countdown: 0,
   };
 }
 
@@ -263,7 +344,29 @@ function makeRunStats(
     toast: runtime.toastUntil > runtime.elapsed ? runtime.eventToast : '',
     hitFlash: performance.now() < runtime.hitFlashUntil,
     newBest,
+    chapter: runtime.circuitsCompleted + 1,
+    routeProgress: route ? Math.max(0, Math.min(1, runtime.routeDistance / Math.max(1, route.length))) : 0,
+    routeLength: route?.length ?? 0,
+    landmarks: route
+      ? route.landmarkCues.map((cue) => ({ name: cue.name, fraction: cue.routeDistance / Math.max(1, route.length) }))
+      : [],
+    combo: runtime.combo,
+    bestCombo: runtime.bestCombo,
+    multiplier: comboMultiplier(runtime.combo),
+    comboFraction: runtime.comboUntil > runtime.elapsed
+      ? Math.max(0, Math.min(1, (runtime.comboUntil - runtime.elapsed) / 4))
+      : 0,
+    nearMisses: runtime.nearMisses,
+    obstaclesCleared: runtime.obstaclesCleared,
+    stars: starsForRun(runtime.runDistance, runtime.coins),
+    countdown: runtime.countdownT > 0 ? Math.ceil(runtime.countdownT) : 0,
   };
+}
+
+function bumpCombo(runtime: GameRuntime, amount: number) {
+  runtime.combo = Math.min(99, runtime.combo + amount);
+  runtime.bestCombo = Math.max(runtime.bestCombo, runtime.combo);
+  runtime.comboUntil = runtime.elapsed + 4;
 }
 
 function queueToast(runtime: GameRuntime, message: string) {
@@ -286,49 +389,71 @@ function canClearObstacle(kind: ObstacleKind, runtime: GameRuntime): boolean {
   return false;
 }
 
-function collectPickup(runtime: GameRuntime, kind: PickupKind) {
+function collectPickup(runtime: GameRuntime, kind: PickupKind, x: number, z: number) {
   runtime.collected += 1;
+  runtime.lastPickupKind = kind;
+  runtime.lastPickupAt = runtime.elapsed;
+  runtime.lastPickupX = x;
+  runtime.lastPickupZ = z;
+  const mult = comboMultiplier(runtime.combo);
   if (kind === 'coin') {
     runtime.coins += 1;
-    runtime.score += 110;
-    queueToast(runtime, 'CAMPUS COIN · +110 SCORE');
+    runtime.score += 110 * mult;
+    bumpCombo(runtime, 2);
+    playCoin(runtime.combo);
+    queueToast(runtime, `CAMPUS COIN · +${110 * mult}`);
   } else if (kind === 'od') {
     runtime.shield = true;
-    runtime.score += 360;
+    runtime.score += 360 * mult;
+    bumpCombo(runtime, 3);
+    playPowerup('od');
     queueToast(runtime, 'OD SLIP · ONE CLOSE CALL COVERED');
   } else if (kind === 'club') {
     runtime.scoreBoostUntil = runtime.elapsed + 9;
-    runtime.score += 280;
+    runtime.score += 280 * mult;
+    bumpCombo(runtime, 3);
+    playPowerup('club');
     queueToast(runtime, 'CLUB EVENT · SCORE DOUBLED');
   } else {
     runtime.speedBoostUntil = runtime.elapsed + 6;
-    runtime.score += 280;
+    runtime.boostKickAt = runtime.elapsed;
+    runtime.score += 280 * mult;
+    bumpCombo(runtime, 3);
+    playPowerup('hackathon');
     queueToast(runtime, 'HACKATHON · PACE BURST');
   }
 }
 
+const PERSONAS: Record<RunnerGender, { name: string; trait: string }> = {
+  woman: { name: 'The Sprinter', trait: 'Ponytail energy' },
+  man: { name: 'The Speedster', trait: 'Topknot focus' },
+  aadhi: { name: 'Aadhi', trait: 'College mascot · statue come to life' },
+};
+
 function GenderOption({
   value,
-  label,
   current,
   onSelect,
 }: {
   value: RunnerGender;
-  label: string;
   current: RunnerGender | null;
   onSelect: (gender: RunnerGender) => void;
 }) {
-  const Icon = value === 'woman' ? PersonStanding : value === 'man' ? UserRound : Sparkles;
+  const persona = PERSONAS[value];
+  const Icon = value === 'woman' ? PersonStanding : value === 'man' ? UserRound : Landmark;
   return (
     <button
       type="button"
-      className={`gender-option${current === value ? ' is-selected' : ''}`}
+      className={`run-persona${current === value ? ' is-selected' : ''}`}
       aria-pressed={current === value}
       onClick={() => onSelect(value)}
       data-no-swipe="true"
     >
-      <Icon className="gender-icon" size={20} strokeWidth={2.25} aria-hidden="true" />
-      <span>{label}</span>
+      <span className="run-persona-icon"><Icon size={22} strokeWidth={2.2} aria-hidden="true" /></span>
+      <span className="run-persona-copy">
+        <strong>{persona.name}</strong>
+        <small>{persona.trait}</small>
+      </span>
     </button>
   );
 }
@@ -347,14 +472,14 @@ function YearOption({
   return (
     <button
       type="button"
-      className={`year-option${selected ? ' is-selected' : ''}`}
+      className={`run-year${selected ? ' is-selected' : ''}`}
       aria-pressed={selected}
       onClick={() => onSelect(year)}
       data-no-swipe="true"
     >
-      <span className="year-number">0{year}</span>
-      <span className="year-name">{tag.label.replace(' year', '')}</span>
-      <span className="year-tag"><i style={{ backgroundColor: tag.hex }} />{tag.colorName}</span>
+      <span className="run-year-num">0{year}</span>
+      <span className="run-year-name">{tag.label.replace(' year', '')}</span>
+      <span className="run-year-tag"><i style={{ backgroundColor: tag.hex }} />{tag.colorName}</span>
     </button>
   );
 }
@@ -368,6 +493,8 @@ function SetupPanel({
   canStart,
   visibleButtons,
   onVisibleButtons,
+  bestScore,
+  onOpenLeaderboard,
 }: {
   gender: RunnerGender | null;
   year: StudentYear | null;
@@ -377,55 +504,258 @@ function SetupPanel({
   canStart: boolean;
   visibleButtons: boolean;
   onVisibleButtons: (value: boolean) => void;
+  bestScore: number;
+  onOpenLeaderboard: () => void;
 }) {
+  const [step, setStep] = useState(0);
+  const [nameInput, setNameInput] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const player = usePlayer();
+  const persona = gender ? PERSONAS[gender] : null;
+
+  const lockNameAndContinue = () => {
+    if (player) {
+      setStep(1);
+      return;
+    }
+    const validation = validatePlayerName(nameInput);
+    if (!validation.ok) {
+      setNameError(validation.error);
+      return;
+    }
+    try {
+      claimName(validation.name);
+      setNameError(null);
+      setStep(1);
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : 'That name could not be claimed on this device.');
+    }
+  };
+
+  const stepBtn = (active: boolean, done: boolean, disabled = false) =>
+    `inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-[11px] font-black transition ${
+      active
+        ? 'border-[#35144e] bg-gradient-to-r from-[#662793] to-[#411c68] text-[#ffd34b] shadow-[0_2px_0_#2a0f45]'
+        : done
+          ? 'border-[#35144e]/30 bg-[#e9f7ee] text-[#1e7a5a]'
+          : 'border-[#35144e]/15 bg-white text-[#96789f] hover:border-[#35144e]/35'
+    } ${disabled ? 'cursor-not-allowed opacity-50 hover:border-[#35144e]/15' : ''}`;
+
+  const ghostBtn =
+    'inline-flex items-center gap-1 rounded-2xl border-2 border-[#35144e]/25 bg-white px-4 text-sm font-black text-[#35144e] transition hover:border-[#35144e]/50';
+
   return (
-    <section className="setup-panel landing-setup-panel" aria-label="Choose your runner" data-no-swipe="true">
-      <div className="setup-panel-content">
-        <div className="setup-panel-bar">
-          <div className="setup-panel-label">
-            <span className="setup-panel-number">01</span>
-            <span><strong>BUILD YOUR RUNNER</strong><small>CHOOSE YOUR CAMPUS ID</small></span>
-          </div>
-          <span className="setup-step"><b>01</b><i />02</span>
+    <section className="run-setup" aria-label="Choose your runner" data-no-swipe="true">
+      <div className="run-setup-head">
+        <div>
+          <strong>Build your runner</strong>
+          <small>3 quick steps · name, runner, colour — then run</small>
         </div>
-        <fieldset className="choice-fieldset">
-          <legend><span className="fieldset-step">01</span> Gender</legend>
-          <div className="gender-options">
-            <GenderOption value="woman" label="Woman" current={gender} onSelect={onGender} />
-            <GenderOption value="man" label="Man" current={gender} onSelect={onGender} />
-            <GenderOption value="nonbinary" label="Non-binary" current={gender} onSelect={onGender} />
-          </div>
-        </fieldset>
-        <fieldset className="choice-fieldset year-fieldset">
-          <legend><span className="fieldset-step">02</span> Year &amp; campus ID</legend>
-          <div className="year-options">
-            {([1, 2, 3, 4] as StudentYear[]).map((item) => (
-              <YearOption key={item} year={item} current={year} onSelect={onYear} />
-            ))}
-          </div>
-          <p className="year-note">
-            {year ? <><strong>{YEAR_TAGS[year].label}</strong><span className="tag-swatch" style={{ backgroundColor: YEAR_TAGS[year].hex }} /> ID tag</> : 'Choose your year to set your ID tag.'}
-          </p>
-        </fieldset>
-        <div className="booster-brief" aria-label="Campus rewards">
-          <div className="booster-brief-title"><span>RISK A LITTLE</span><small>PICK UP SOME POWER</small></div>
-          <div className="booster-brief-items">
-            <span className="booster-option booster-option-od"><i><ShieldCheck size={17} /></i><span><strong>OD slip</strong><small>one save</small></span></span>
-            <span className="booster-option booster-option-club"><i><Star size={17} /></i><span><strong>Club</strong><small>2× points</small></span></span>
-            <span className="booster-option booster-option-hack"><i><Zap size={17} /></i><span><strong>Hackathon</strong><small>speed burst</small></span></span>
-          </div>
-        </div>
-        <label className="controls-toggle">
-          <input type="checkbox" checked={visibleButtons} onChange={(event) => onVisibleButtons(event.currentTarget.checked)} />
-          <span className="toggle-check" aria-hidden="true" />
-          <span className="controls-toggle-copy"><strong>Show on-screen buttons</strong><small>Swipe / keys work too</small></span>
-        </label>
-        <div className="setup-footnote"><span>A.Y. 01—04</span><i /><span>CAMPUS PATHS</span><i /><span>TAP TO RUN · ↓ TO SLIDE</span></div>
+        {bestScore > 0 && <span className="run-best-chip">BEST {formatNumber(bestScore)}</span>}
       </div>
-      <button className="start-button setup-primary landing-start-button" type="button" disabled={!canStart} onClick={onStart} data-no-swipe="true">
-        <span>{canStart ? 'RUN THE CAMPUS' : 'CHOOSE GENDER + YEAR'}</span>
-        <ArrowRight aria-hidden="true" size={23} strokeWidth={2.7} />
-      </button>
+
+      {/* Stepper progress */}
+      <div className="mb-3 flex items-center gap-2" role="group" aria-label="Setup steps">
+        <button
+          type="button"
+          className={stepBtn(step === 0, step > 0)}
+          aria-current={step === 0 ? 'step' : undefined}
+          onClick={() => setStep(0)}
+          data-no-swipe="true"
+        >
+          1 · Your name
+        </button>
+        <span className="h-0.5 flex-1 rounded-full bg-[#35144e]/12" aria-hidden="true" />
+        <button
+          type="button"
+          className={stepBtn(step === 1, step > 1)}
+          aria-current={step === 1 ? 'step' : undefined}
+          onClick={() => setStep(1)}
+          data-no-swipe="true"
+        >
+          2 · Runner
+        </button>
+        <span className="h-0.5 flex-1 rounded-full bg-[#35144e]/12" aria-hidden="true" />
+        <button
+          type="button"
+          className={stepBtn(step === 2, false, !gender)}
+          aria-current={step === 2 ? 'step' : undefined}
+          onClick={() => { if (gender) setStep(2); }}
+          disabled={!gender}
+          data-no-swipe="true"
+        >
+          3 · Colour &amp; go
+        </button>
+      </div>
+
+      {step === 0 && (
+        <div key="step-name" className="chrome-anim-up">
+          {player ? (
+            <>
+              <div className="mb-3 rounded-2xl border-2 border-[#35144e] bg-gradient-to-r from-[#662793] to-[#411c68] px-4 py-3.5 text-white shadow-[0_3px_0_#2a0f45]">
+                <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#ffd34b]">
+                  <BadgeCheck className="h-4 w-4" aria-hidden="true" /> Racing as — locked to this device
+                </p>
+                <p className="mt-1 truncate text-2xl font-black">{player.name}</p>
+                <p className="mt-0.5 text-[11px] font-bold text-white/70">
+                  This name tops the leaderboard with every run. It can't be changed later.
+                </p>
+              </div>
+              <button className="run-start-btn" type="button" onClick={() => setStep(1)} data-no-swipe="true">
+                <span>That's me — pick my runner</span>
+                <ArrowRight aria-hidden="true" size={20} strokeWidth={2.6} />
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-black text-[#35144e]">What should the leaderboard call you?</p>
+              <p className="mt-0.5 text-xs font-semibold text-[#96789f]">
+                No account, no password — your name locks to this device only, and can't be changed later. Pick one you like!
+              </p>
+              <div className="mt-3">
+                <div className="flex items-center gap-2 rounded-2xl border-2 border-[#35144e]/25 bg-white px-3.5 py-1 shadow-sm transition focus-within:border-[#ffc94d]">
+                  <UserRound className="h-4.5 w-4.5 shrink-0 text-[#6b2d8f]" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={nameInput}
+                    maxLength={PLAYER_NAME_MAX}
+                    onChange={(e) => {
+                      setNameInput(e.target.value);
+                      if (nameError) setNameError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        lockNameAndContinue();
+                      }
+                    }}
+                    placeholder="Enter your runner name…"
+                    aria-label="Runner name for the leaderboard"
+                    aria-invalid={Boolean(nameError)}
+                    className="min-w-0 flex-1 bg-transparent py-2.5 text-base font-black text-[#35144e] placeholder:font-bold placeholder:text-[#c3a6cf] focus:outline-none"
+                  />
+                  <span className={`shrink-0 text-[10px] font-black tabular-nums ${nameInput.length >= PLAYER_NAME_MAX ? 'text-[#c2432b]' : 'text-[#b49ab5]'}`}>
+                    {nameInput.length}/{PLAYER_NAME_MAX}
+                  </span>
+                </div>
+                {nameError ? (
+                  <p role="alert" className="mt-2 rounded-xl bg-[#ffe3d9] px-3 py-2 text-xs font-bold text-[#9a2f1a]">
+                    {nameError}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-[11px] font-bold text-[#b49ab5]">
+                    2–{PLAYER_NAME_MAX} characters · letters, numbers, spaces, dots &amp; dashes.
+                  </p>
+                )}
+              </div>
+              <button className="run-start-btn" type="button" onClick={lockNameAndContinue} data-no-swipe="true">
+                <span>Lock my name &amp; continue</span>
+                <ArrowRight aria-hidden="true" size={20} strokeWidth={2.6} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="mt-2 w-full text-center text-xs font-black text-[#96789f] underline decoration-dotted underline-offset-4 transition hover:text-[#6b2d8f]"
+                data-no-swipe="true"
+              >
+                Skip for now — play as guest
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div key="step-runner" className="chrome-anim-up">
+          <fieldset className="run-fieldset">
+            <legend><span>02</span> Who's running?</legend>
+            <div className="run-personas">
+              <GenderOption value="woman" current={gender} onSelect={onGender} />
+              <GenderOption value="man" current={gender} onSelect={onGender} />
+              <GenderOption value="aadhi" current={gender} onSelect={onGender} />
+            </div>
+          </fieldset>
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={() => setStep(0)}
+              className={ghostBtn}
+              aria-label="Back to runner name"
+              data-no-swipe="true"
+            >
+              <ChevronLeft size={17} aria-hidden="true" /> Back
+            </button>
+            <button
+              className="run-start-btn flex-1"
+              type="button"
+              disabled={!gender}
+              onClick={() => setStep(2)}
+              data-no-swipe="true"
+            >
+              <span>{gender ? `${persona?.name} it is — pick your colour` : 'Pick a runner first'}</span>
+              <ArrowRight aria-hidden="true" size={20} strokeWidth={2.6} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div key="step-colour" className="chrome-anim-up">
+          <fieldset className="run-fieldset">
+            <legend><span>03</span> ID colour = backpack colour</legend>
+            <div className="run-years">
+              {([1, 2, 3, 4] as StudentYear[]).map((item) => (
+                <YearOption key={item} year={item} current={year} onSelect={onYear} />
+              ))}
+            </div>
+            <p className="run-year-note">
+              {year
+                ? <><strong>{YEAR_TAGS[year].label}</strong><span className="run-year-dot" style={{ backgroundColor: YEAR_TAGS[year].hex }} /> tag on your pack</>
+                : 'Brown · Red · Yellow · Green — the real REC year tags.'}
+            </p>
+          </fieldset>
+          <div className="run-boosters" aria-label="Campus rewards">
+            <span className="run-booster"><i className="run-booster-ic is-od"><ShieldCheck size={16} /></i><span><strong>OD slip</strong><small>one save</small></span></span>
+            <span className="run-booster"><i className="run-booster-ic is-club"><Star size={16} /></i><span><strong>Club event</strong><small>2× score</small></span></span>
+            <span className="run-booster"><i className="run-booster-ic is-hack"><Zap size={16} /></i><span><strong>Hackathon</strong><small>speed burst</small></span></span>
+          </div>
+          <label className="run-toggle">
+            <input type="checkbox" checked={visibleButtons} onChange={(event) => onVisibleButtons(event.currentTarget.checked)} />
+            <span className="run-toggle-ui" aria-hidden="true" />
+            <span className="run-toggle-copy"><strong>On-screen buttons</strong><small>Keys &amp; swipes work too</small></span>
+          </label>
+          {persona && year && (
+            <p className="mb-2 text-center text-[11px] font-black uppercase tracking-wider text-[#96789f]">
+              {player ? <span className="text-[#6b2d8f]">{player.name}</span> : 'Guest'} · {persona.name} · {YEAR_TAGS[year].label.replace(' year', '')} · {YEAR_TAGS[year].colorName} tag
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            className="mb-3 inline-flex w-full items-center justify-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#96789f] transition hover:text-[#6b2d8f]"
+            aria-label="Open leaderboard"
+            data-no-swipe="true"
+          >
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" /> {player ? 'See where you stand' : 'See the rankings'}
+          </button>
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className={ghostBtn}
+              aria-label="Back to runner selection"
+              data-no-swipe="true"
+            >
+              <ChevronLeft size={17} aria-hidden="true" /> Back
+            </button>
+            <button className="run-start-btn flex-1" type="button" disabled={!canStart} onClick={onStart} data-no-swipe="true">
+              <span>{canStart ? 'Start chapter 1 — run the campus' : 'Pick your ID colour'}</span>
+              <ArrowRight aria-hidden="true" size={20} strokeWidth={2.6} />
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="run-setup-keys">← → lanes · ↑ / tap jump · ↓ slide · slide mid-air = slam</p>
     </section>
   );
 }
@@ -437,6 +767,7 @@ function GameHeader({
   onOpenMap,
   musicEnabled,
   onToggleMusic,
+  onOpenLeaderboard,
 }: {
   phase: GamePhase;
   stats: RunStats;
@@ -444,62 +775,119 @@ function GameHeader({
   onOpenMap: () => void;
   musicEnabled: boolean;
   onToggleMusic: () => void;
+  onOpenLeaderboard: () => void;
 }) {
-  const playing = phase === 'playing';
-  return (
-    <>
-      <header className={`runner-header${playing ? ' is-playing' : ''}${phase === 'intro' ? ' is-intro' : ''}`}>
-        <div className="brand-lockup">
-          <span className="brand-monogram">R</span>
-          <span className="brand-name-block"><strong>REC RUN</strong><small>RAJALAKSHMI ENGINEERING COLLEGE</small></span>
+  const player = usePlayer();
+  if (phase === 'playing' || phase === 'countdown') {
+    const care = Math.max(0, Math.round(stats.careMeter));
+    return (
+      <>
+        <div className="run-hud" aria-label="Run stats">
+          <div className="run-hud-score">
+            <span>Score</span>
+            <strong>{formatNumber(stats.score)}</strong>
+            {stats.multiplier > 1 && (
+              <em className="run-hud-mult">×{stats.multiplier} · combo {stats.combo}</em>
+            )}
+            <div className="run-hud-combo" aria-hidden="true">
+              <i style={{ width: `${Math.round(stats.comboFraction * 100)}%` }} />
+            </div>
+          </div>
+          <div className="run-hud-progress">
+            <div className="run-hud-chapter">
+              <span>Chapter {stats.chapter}</span>
+              <b>{stats.circuitName}</b>
+            </div>
+            <div className="run-progress-track" aria-hidden="true">
+              <i className="run-progress-fill" style={{ width: `${Math.round(stats.routeProgress * 100)}%` }} />
+              {stats.landmarks.map((lm, i) => (
+                <span
+                  key={`${lm.name}-${i}`}
+                  className={`run-progress-dot${stats.routeProgress >= lm.fraction ? ' is-hit' : ''}`}
+                  style={{ left: `${Math.round(lm.fraction * 1000) / 10}%` }}
+                  title={lm.name}
+                />
+              ))}
+              <span className="run-progress-head" style={{ left: `${Math.round(stats.routeProgress * 1000) / 10}%` }} />
+            </div>
+            <div className="run-hud-next">
+              <span>Next · {stats.nextLandmark}</span>
+              <b>{formatDistance(stats.nextLandmarkDistance)}</b>
+              <span className="run-hud-dist">{formatDistance(stats.distance)}</span>
+            </div>
+          </div>
+          <div className="run-hud-right">
+            <span className="run-hud-coins" aria-label={`${formatNumber(stats.coins)} campus coins`}>
+              <Coins size={15} aria-hidden="true" />{formatNumber(stats.coins)}
+            </span>
+            {stats.shield && <span className="run-hud-chip is-od"><i />OD cover</span>}
+            {stats.scoreBoost && <span className="run-hud-chip is-club"><i />2× score</span>}
+            {stats.speedBoost && <span className="run-hud-chip is-hack"><i />Burst</span>}
+            <button
+              type="button"
+              className={`run-hud-iconbtn${musicEnabled ? '' : ' is-muted'}`}
+              onClick={onToggleMusic}
+              aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'}
+              aria-pressed={musicEnabled}
+              data-no-swipe="true"
+            >
+              {musicEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            </button>
+            {phase === 'playing' && (
+              <button type="button" className="run-hud-iconbtn is-pause" onClick={onPause} aria-label="Pause run" data-no-swipe="true">
+                <Pause size={17} fill="currentColor" />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="header-location"><span className="location-dot" /><span>12:30 PM · MIDDAY LIGHT</span><Sun size={14} aria-hidden="true" /></div>
-        {!playing && (
-          <>
-            <button type="button" className={`header-action music-action${musicEnabled ? '' : ' is-muted'}`} onClick={onToggleMusic} aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'} aria-pressed={musicEnabled} data-no-swipe="true">
-              {musicEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}<span>{musicEnabled ? 'MUSIC ON' : 'MUSIC OFF'}</span>
-            </button>
-            <button type="button" className="header-action map-action" onClick={onOpenMap} aria-label="Explore 3D campus map" data-no-swipe="true">
-              <MapIcon size={15} strokeWidth={1.8} /><span>EXPLORE 3D MAP</span>
-            </button>
-          </>
-        )}
-      </header>
-      {playing && (
-        <>
-          <div className="live-hud" aria-live="off" aria-label="Run stats">
-            <div className="run-score-block" aria-label={`Score ${formatNumber(stats.score)}`}>
-              <span className="sr-only">SCORE</span>
-              <strong>{formatNumber(stats.score)}</strong>
-            </div>
-            <div className="run-context">
-              <span className="run-circuit">{stats.circuitName}</span>
-              <span className="run-next"><b>UP NEXT</b> {stats.nextLandmark}</span>
-              <span className="run-distance">{formatDistance(stats.distance)}</span>
-            </div>
-            <div className={`care-meter${stats.careMeter < 40 ? ' is-critical' : ''}`} aria-label={`Student Care ${Math.max(0, Math.round(stats.careMeter))} percent; chaser is closing in`}>
-              <span className="care-meter-heading">CARE</span>
-              <div className="care-meter-track"><i style={{ height: `${Math.max(0, stats.careMeter)}%` }} /></div>
-              <b>{Math.max(0, Math.round(stats.careMeter))}</b>
-            </div>
-          </div>
-          <div className="boost-status" aria-label="Run counters and power-ups">
-            <span className="boost-chip is-coin" aria-label={`${formatNumber(stats.coins)} campus coins`}><Coins size={13} aria-hidden="true" />{formatNumber(stats.coins)}</span>
-            {stats.shield && <span className="boost-chip is-od"><i />OD COVER</span>}
-            {stats.scoreBoost && <span className="boost-chip is-club"><i />2× POINTS</span>}
-            {stats.speedBoost && <span className="boost-chip is-hack"><i />SPEED BURST</span>}
-            <button type="button" className={`header-action music-action${musicEnabled ? '' : ' is-muted'}`} onClick={onToggleMusic} aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'} aria-pressed={musicEnabled} data-no-swipe="true">
-              {musicEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-            </button>
-            <button type="button" className="header-action pause-action" onClick={onPause} aria-label="Pause run" data-no-swipe="true">
-              <Pause size={17} fill="currentColor" /><span>PAUSE</span>
-            </button>
-          </div>
-        </>
-      )}
-    </>
+        <div className={`run-care${care < 40 ? ' is-danger' : ''}`} aria-label={`Student Care ${care} percent; the chaser is closing in`}>
+          <span className="run-care-label"><Eye size={13} aria-hidden="true" /> Student Care</span>
+          <div className="run-care-track"><i style={{ height: `${care}%` }} /></div>
+          <b>{care}</b>
+        </div>
+      </>
+    );
+  }
+  return (
+    <header className="run-topbar">
+      <div className="run-brand">
+        <span className="run-brand-mark">R</span>
+        <span className="run-brand-name"><strong>REC RUN</strong><small>Rajalakshmi Engineering College</small></span>
+      </div>
+      <span className="run-topbar-loc"><span className="run-loc-dot" /> Thandalam · 12:30 PM <Sun size={13} aria-hidden="true" /></span>
+      <button
+        type="button"
+        className="run-topbar-btn is-ranks"
+        onClick={onOpenLeaderboard}
+        aria-label={player ? `Leaderboard — racing as ${player.name} on this device` : 'Leaderboard — claim your device runner name'}
+        data-no-swipe="true"
+      >
+        <Trophy size={15} aria-hidden="true" /><span>{player ? player.name : 'Ranks'}</span>
+      </button>
+      <button
+        type="button"
+        className={`run-topbar-btn${musicEnabled ? '' : ' is-muted'}`}
+        onClick={onToggleMusic}
+        aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'}
+        aria-pressed={musicEnabled}
+        data-no-swipe="true"
+      >
+        {musicEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}<span>{musicEnabled ? 'Music on' : 'Music off'}</span>
+      </button>
+      <button type="button" className="run-topbar-btn is-map" onClick={onOpenMap} aria-label="Explore 3D campus map" data-no-swipe="true">
+        <MapIcon size={15} aria-hidden="true" /><span>3D Map</span>
+      </button>
+    </header>
   );
 }
+
+const RUN_TIPS = [
+  'Slide mid-air to slam down fast — then sprint out of the slide.',
+  'Shave past obstacles in the next lane: near-misses build your combo.',
+  'Grab OD slips before the Workshop Avenue stretch. Crowds get thick there.',
+  'Coins are worth more the longer your combo lives. Keep the chain alive.',
+  'Green means go: hackathon bursts chew distance — and shrink the gap behind you… wait.',
+];
 
 function RunOverlay({
   phase,
@@ -509,6 +897,7 @@ function RunOverlay({
   onRestart,
   onSetup,
   onOpenMap,
+  onOpenLeaderboard,
 }: {
   phase: GamePhase;
   stats: RunStats;
@@ -517,47 +906,66 @@ function RunOverlay({
   onRestart: () => void;
   onSetup: () => void;
   onOpenMap: () => void;
+  onOpenLeaderboard: () => void;
 }) {
-  if (phase === 'playing' || phase === 'intro') return null;
+  const player = usePlayer();
+  if (phase === 'playing' || phase === 'intro' || phase === 'countdown') return null;
   const tag = profile ? YEAR_TAGS[profile.year] : null;
   const paused = phase === 'paused';
+  const tip = RUN_TIPS[Math.floor(stats.distance / 300) % RUN_TIPS.length];
   return (
-    <div className="modal-scrim" data-no-swipe="true">
-      <section className="run-modal" role="dialog" aria-modal="true" aria-labelledby="run-modal-title">
-        <div className="modal-topline">
-          <span>{paused ? 'RUN ON HOLD' : 'RUN COMPLETE'}</span>
+    <div className="run-modal-scrim" data-no-swipe="true">
+      <section className="run-modal-card" role="dialog" aria-modal="true" aria-labelledby="run-modal-title">
+        <div className="run-modal-top">
+          <span>{paused ? 'Paused' : <>Student Care · caught at <b>{stats.landmark}</b></>}</span>
           <button type="button" onClick={paused ? onResume : onSetup} aria-label={paused ? 'Resume run' : 'Choose another runner'} data-no-swipe="true"><X size={17} /></button>
         </div>
-        {stats.newBest && !paused && <div className="best-stamp">NEW PERSONAL BEST</div>}
-        <div className="modal-stamp">{paused ? 'REC / PAUSE' : 'STUDENT CARE / CHECK'}</div>
-        <h2 id="run-modal-title">{paused ? <>Take a breath.<br /><em>The bell can wait.</em></> : <>Caught at the<br /><em>next turn.</em></>}</h2>
-        <p className="modal-copy">{paused ? 'Your campus-path run is right where you left it. Pick up when you are ready.' : 'Student Care caught your line. Shake it off and take a new route through campus.'}</p>
+        <h2 id="run-modal-title">{paused ? 'Take a breath.' : 'Caught!'}</h2>
+        <p className="run-modal-copy">
+          {paused
+            ? 'The campus (and the senior behind you) can wait a moment.'
+            : 'Shake it off — Student Care is buying you coffee and a warning. Run it back.'}
+        </p>
         {!paused && (
           <>
+            <div className="run-stars" aria-label={`${stats.stars} of 3 stars`}>
+              {[0, 1, 2].map((i) => (
+                <Star key={i} size={30} className={i < stats.stars ? 'is-on' : ''} fill={i < stats.stars ? 'currentColor' : 'none'} aria-hidden="true" />
+              ))}
+              {stats.newBest && <span className="run-best-stamp">New best!</span>}
+            </div>
             <div className="run-result-grid">
-              <div><span>RUN SCORE</span><strong>{formatNumber(stats.score)}</strong></div>
-              <div><span>DISTANCE</span><strong>{formatDistance(stats.distance)}</strong></div>
-              <div><span>CAMPUS COINS</span><strong>{formatNumber(stats.coins)}</strong></div>
+              <div><span>Score</span><strong>{formatNumber(stats.score)}</strong></div>
+              <div><span>Distance</span><strong>{formatDistance(stats.distance)}</strong></div>
+              <div><span>Coins</span><strong>{formatNumber(stats.coins)}</strong></div>
+              <div><span>Near misses</span><strong>{formatNumber(stats.nearMisses)}</strong></div>
+              <div><span>Best combo</span><strong>×{stats.bestCombo}</strong></div>
+              <div><span>Chapter</span><strong>{stats.chapter} · {stats.circuitName}</strong></div>
             </div>
-            <div className="next-landmark">
-              <span>NEXT LANDMARK</span>
-              <strong>{formatDistance(stats.nextLandmarkDistance)} TO {stats.nextLandmark}</strong>
-            </div>
+            <p className="run-tip"><Sparkles size={14} aria-hidden="true" /> {tip}</p>
           </>
         )}
-        <div className="modal-runner-line">
-          <span className="modal-id-tag" style={{ backgroundColor: tag?.hex ?? '#855b3c' }} />
-          <span>{profile ? `${YEAR_TAGS[profile.year].label} · ${YEAR_TAGS[profile.year].colorName} ID` : 'REC STUDENT'}</span>
-          <span className="modal-run-label">{paused ? 'READY WHEN YOU ARE' : 'CAMPUS PATHS / REC'}</span>
+        <div className="run-modal-runner">
+          <span className="run-modal-tagdot" style={{ backgroundColor: tag?.hex ?? '#855b3c' }} />
+          <span>
+            {player ? <strong className="text-[#6b2d8f]">{player.name}</strong> : null}
+            {profile ? `${player ? ' · ' : ''}${YEAR_TAGS[profile.year].label} · ${YEAR_TAGS[profile.year].colorName} ID` : 'REC student'}
+          </span>
         </div>
-        <button className="start-button modal-primary" type="button" onClick={paused ? onResume : onRestart} data-no-swipe="true">
-          <span>{paused ? 'RESUME RUN' : 'RUN IT BACK'}</span>{paused ? <Play size={17} fill="currentColor" /> : <RotateCcw size={17} />}
+        <button className="run-start-btn is-modal" type="button" onClick={paused ? onResume : onRestart} data-no-swipe="true">
+          <span>{paused ? 'Resume run' : 'Run it back'}</span>
+          {paused ? <Play size={17} fill="currentColor" /> : <RotateCcw size={17} />}
         </button>
-        <div className="modal-secondary-actions">
-          <button type="button" onClick={paused ? onRestart : onSetup} data-no-swipe="true">{paused ? 'RESTART' : 'CHANGE RUNNER'}</button>
-          <button type="button" onClick={onOpenMap} data-no-swipe="true">OPEN CAMPUS MAP</button>
+        <div className="run-modal-actions">
+          <button type="button" onClick={paused ? onRestart : onSetup} data-no-swipe="true">{paused ? 'Restart' : 'Change runner'}</button>
+          {!paused && (
+            <button type="button" onClick={onOpenLeaderboard} data-no-swipe="true" aria-label="View leaderboard rankings">
+              <Trophy size={14} aria-hidden="true" /> Rankings
+            </button>
+          )}
+          <button type="button" onClick={onOpenMap} data-no-swipe="true">Open campus map</button>
         </div>
-        {!paused && <p className="restart-hint">PRESS SPACE OR ENTER TO RUN AGAIN</p>}
+        {!paused && <p className="run-restart-hint">Space / Enter to run again</p>}
       </section>
     </div>
   );
@@ -565,11 +973,11 @@ function RunOverlay({
 
 function TouchControls({ onAction }: { onAction: (action: 'left' | 'right' | 'jump' | 'slide') => void }) {
   return (
-    <div className="touch-controls" data-no-swipe="true" aria-label="Touch controls">
-      <button type="button" onClick={() => onAction('left')} aria-label="Move one lane left"><ArrowLeft size={19} /><small>LEFT</small></button>
-      <button type="button" onClick={() => onAction('right')} aria-label="Move one lane right"><ArrowRight size={19} /><small>RIGHT</small></button>
-      <button type="button" onClick={() => onAction('jump')} aria-label="Jump"><ArrowUp size={19} /><small>JUMP</small></button>
-      <button type="button" onClick={() => onAction('slide')} aria-label="Slide"><ArrowDown size={19} /><small>SLIDE</small></button>
+    <div className="run-touch" data-no-swipe="true" aria-label="Touch controls">
+      <button type="button" onClick={() => onAction('left')} aria-label="Move one lane left"><ArrowLeft size={20} /><small>Left</small></button>
+      <button type="button" onClick={() => onAction('right')} aria-label="Move one lane right"><ArrowRight size={20} /><small>Right</small></button>
+      <button type="button" onClick={() => onAction('jump')} aria-label="Jump"><ArrowUp size={20} /><small>Jump</small></button>
+      <button type="button" onClick={() => onAction('slide')} aria-label="Slide"><ArrowDown size={20} /><small>Slide</small></button>
     </div>
   );
 }
@@ -587,6 +995,7 @@ function GameOverlays({
   visibleButtons,
   musicEnabled,
   onToggleMusic,
+  onOpenLeaderboard,
 }: {
   phase: GamePhase;
   stats: RunStats;
@@ -600,21 +1009,30 @@ function GameOverlays({
   visibleButtons: boolean;
   musicEnabled: boolean;
   onToggleMusic: () => void;
+  onOpenLeaderboard: () => void;
 }) {
+  const inRun = phase === 'playing' || phase === 'countdown';
   return (
     <>
-      <div className={`scene-tone${phase === 'playing' ? ' is-playing' : ''}`} aria-hidden="true" />
-      <GameHeader phase={phase} stats={stats} onPause={onPause} onOpenMap={onOpenMap} musicEnabled={musicEnabled} onToggleMusic={onToggleMusic} />
-      {phase === 'playing' && (
-        <>
-          {stats.toast && <div className={`event-toast${stats.hitFlash ? ' is-hit' : ''}`} role="status"><span className="event-toast-icon">!</span><strong>{stats.toast}</strong><span className="event-toast-spark">✦</span></div>}
-          {visibleButtons && <TouchControls onAction={onAction} />}
-        </>
+      <div className={`scene-tone${inRun ? ' is-playing' : ''}`} aria-hidden="true" />
+      {inRun && stats.speedBoost && <div className="run-speedlines" aria-hidden="true" />}
+      {!!(inRun && stats.careMeter < 40) && <div className="run-danger-vignette" aria-hidden="true" />}
+      <GameHeader phase={phase} stats={stats} onPause={onPause} onOpenMap={onOpenMap} musicEnabled={musicEnabled} onToggleMusic={onToggleMusic} onOpenLeaderboard={onOpenLeaderboard} />
+      {phase === 'countdown' && stats.countdown > 0 && (
+        <div className="run-countdown" key={stats.countdown} aria-live="assertive">{stats.countdown}</div>
       )}
-      <RunOverlay phase={phase} stats={stats} profile={profile} onResume={onResume} onRestart={onRestart} onSetup={onSetup} onOpenMap={onOpenMap} />
-      <footer className={`runner-footer${phase === 'playing' ? ' is-playing' : ''}${phase === 'intro' ? ' is-intro' : ''}`}>
-        <span>© OpenStreetMap contributors · campus terrain model</span><span>THANDALAM / CHENNAI</span>
-      </footer>
+      {phase === 'playing' && stats.toast && (
+        <div className={`run-toast${stats.hitFlash ? ' is-hit' : ''}`} role="status">
+          <span className="run-toast-icon">!</span><strong>{stats.toast}</strong><span className="run-toast-spark">✦</span>
+        </div>
+      )}
+      {phase === 'playing' && visibleButtons && <TouchControls onAction={onAction} />}
+      <RunOverlay phase={phase} stats={stats} profile={profile} onResume={onResume} onRestart={onRestart} onSetup={onSetup} onOpenMap={onOpenMap} onOpenLeaderboard={onOpenLeaderboard} />
+      {!inRun && phase !== 'intro' && (
+        <footer className="run-footer-credit">
+          <span>© OpenStreetMap contributors · campus terrain model</span><span>Thandalam / Chennai</span>
+        </footer>
+      )}
     </>
   );
 }
@@ -630,6 +1048,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
   const [phase, setPhase] = useState<GamePhase>('intro');
   const [stats, setStats] = useState<RunStats>(emptyStats());
   const [showHowTo, setShowHowTo] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [best, setBest] = useState<BestRun>(readBest);
   const [musicEnabled, setMusicEnabled] = useState(true);
 
@@ -666,7 +1085,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     [gender, year]
   );
   const previewProfile = useMemo<RunnerProfile>(
-    () => ({ gender: gender ?? 'nonbinary', year: year ?? 1 }),
+    () => ({ gender: gender ?? 'aadhi', year: year ?? 1 }),
     [gender, year]
   );
   const lighting = useMemo(
@@ -729,13 +1148,36 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     const runtime = runtimeRef.current;
     if (action === 'left') runtime.pathLane = Math.max(-1, runtime.pathLane - 1) as -1 | 0 | 1;
     if (action === 'right') runtime.pathLane = Math.min(1, runtime.pathLane + 1) as -1 | 0 | 1;
-    if (action === 'jump' && runtime.jumpTimer <= 0.04) {
-      runtime.jumpTimer = JUMP_DURATION;
-      runtime.slideTimer = 0;
+    if (action === 'jump') {
+      if (runtime.jumpTimer <= 0.04 && runtime.slideTimer <= 0.04) {
+        runtime.jumpTimer = JUMP_DURATION;
+        runtime.slideTimer = 0;
+        runtime.jumpBufferedUntil = 0;
+        runtime.jumpedAt = runtime.elapsed;
+        playJump();
+      } else {
+        // Input buffer: a jump pressed just before landing still fires.
+        runtime.jumpBufferedUntil = runtime.elapsed + 0.16;
+      }
     }
-    if (action === 'slide' && runtime.slideTimer <= 0.04) {
-      runtime.slideTimer = SLIDE_DURATION;
-      runtime.jumpTimer = 0;
+    if (action === 'slide') {
+      if (runtime.jumpTimer > 0.04) {
+        // Air-slam: cancel the jump, hit the ground sliding.
+        runtime.jumpTimer = 0;
+        runtime.landedAt = runtime.elapsed;
+        runtime.slideTimer = SLIDE_DURATION;
+        runtime.slidAt = runtime.elapsed;
+        runtime.slideBufferedUntil = 0;
+        playLand(true);
+        playSlide();
+      } else if (runtime.slideTimer <= 0.04) {
+        runtime.slideTimer = SLIDE_DURATION;
+        runtime.slidAt = runtime.elapsed;
+        runtime.slideBufferedUntil = 0;
+        playSlide();
+      } else {
+        runtime.slideBufferedUntil = runtime.elapsed + 0.16;
+      }
     }
     setShowHowTo(false);
     return true;
@@ -747,7 +1189,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes));
     setShowHowTo(!visibleButtons);
     if (musicEnabled) void setBackgroundMusic(true);
-    setGamePhase('playing');
+    setGamePhase('countdown');
   }, [profile, campus, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, visibleButtons, musicEnabled, setGamePhase]);
 
   const resetToSetup = useCallback(() => {
@@ -763,7 +1205,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     setStats(makeRunStats(runtimeRef.current, false, circuitSet, openingRoutes));
     setShowHowTo(!visibleButtons);
     if (musicEnabled) void setBackgroundMusic(true);
-    setGamePhase('playing');
+    setGamePhase('countdown');
   }, [campus, profile, startPose, pathGraph, campusPathField, circuitSet, openingRoutes, visibleButtons, musicEnabled, setGamePhase]);
 
   const pauseRun = useCallback(() => {
@@ -835,7 +1277,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
         if (state.collectedPickups.has(pickup.id)) continue;
         if (Math.hypot(state.positionX - pickup.x, state.positionZ - pickup.z) > PICKUP_RADIUS) continue;
         state.collectedPickups.add(pickup.id);
-        collectPickup(state, pickup.kind);
+        collectPickup(state, pickup.kind, pickup.x, pickup.z);
       }
     };
 
@@ -850,13 +1292,17 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
       if (obstacleId !== 'campus-wall' && state.hitWorldObjects.has(obstacleId)) return;
       if (state.elapsed < state.stumbleCooldownUntil) return;
       if (obstacleId !== 'campus-wall') state.hitWorldObjects.add(obstacleId);
+      state.stumbleAt = state.elapsed;
       if (state.shield) {
         state.shield = false;
         state.careMeter = Math.max(0, state.careMeter - 7);
         queueToast(state, 'OD SLIP USED · KEEP MOVING');
+        playStumble();
       } else {
         state.careMeter = Math.max(0, state.careMeter - (obstacleId === 'campus-wall' ? 12 : 18));
+        state.combo = 0;
         queueToast(state, obstacleId === 'campus-wall' ? 'WALL SLIDE · WATCH THE EDGE' : 'STUMBLE · FIND A CLEAR LINE');
+        playStumble();
       }
       state.hitFlashUntil = now + 300;
       // Keep real-time feedback/UI alive, but nearly freeze gameplay for 70 ms.
@@ -871,12 +1317,52 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
       const runtime = runtimeRef.current;
       const dt = now < runtime.hitstopUntil ? wallDt * 0.05 : wallDt;
 
-      if (phaseRef.current === 'playing') {
+      if (phaseRef.current === 'countdown') {
+        runtime.countdownT -= wallDt;
+        const shown = Math.max(0, Math.ceil(runtime.countdownT));
+        if (shown !== runtime.lastCountdownShown && shown > 0) {
+          runtime.lastCountdownShown = shown;
+          playCountdown(false);
+        }
+        if (runtime.countdownT <= 0) {
+          runtime.countdownT = 0;
+          playCountdown(true);
+          queueToast(runtime, 'GO! · OUTRUN STUDENT CARE');
+          setGamePhase('playing');
+        }
+        if (now - lastHud > 90) {
+          lastHud = now;
+          setStats(makeRunStats(runtime, false, circuitSet, openingRoutes));
+        }
+      } else if (phaseRef.current === 'playing') {
         runtime.elapsed += dt;
         const difficultySpeed = Math.min(RUN_MAX_SPEED, RUN_START_SPEED + runtime.runDistance * SPEED_RAMP_PER_METRE);
         runtime.speed = difficultySpeed * (runtime.speedBoostUntil > runtime.elapsed ? SPEED_BURST_MULTIPLIER : 1);
+        const wasAirborne = runtime.jumpTimer > 0;
         runtime.jumpTimer = Math.max(0, runtime.jumpTimer - dt);
         runtime.slideTimer = Math.max(0, runtime.slideTimer - dt);
+        // Landing: stamp the moment for squash FX + camera dip (slam stamps its own).
+        if (wasAirborne && runtime.jumpTimer <= 0 && runtime.slideTimer <= 0) {
+          if (runtime.landedAt !== runtime.elapsed) {
+            runtime.landedAt = runtime.elapsed;
+            playLand(false);
+          }
+        }
+        // Consume buffered inputs pressed slightly before landing.
+        if (runtime.jumpBufferedUntil > runtime.elapsed && runtime.jumpTimer <= 0 && runtime.slideTimer <= 0) {
+          runtime.jumpBufferedUntil = 0;
+          runtime.jumpTimer = JUMP_DURATION;
+          runtime.jumpedAt = runtime.elapsed;
+          playJump();
+        }
+        if (runtime.slideBufferedUntil > runtime.elapsed && runtime.slideTimer <= 0) {
+          runtime.slideBufferedUntil = 0;
+          runtime.slideTimer = SLIDE_DURATION;
+          runtime.slidAt = runtime.elapsed;
+          playSlide();
+        }
+        runtime.stridePhase += dt * runtime.speed * (runtime.jumpTimer > 0 ? 0.45 : runtime.slideTimer > 0 ? 0.3 : 1.3);
+        if (runtime.combo > 0 && runtime.elapsed > runtime.comboUntil) runtime.combo = 0;
 
         const oldX = runtime.positionX;
         const oldZ = runtime.positionZ;
@@ -991,17 +1477,47 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             runtime.positionZ = nextPose.z;
             runtime.heading = nextPose.heading;
           }
-          queueToast(runtime, `${nextCircuit.name} · NEW CIRCUIT`);
+          queueToast(runtime, `${nextCircuit.name} · NEW CHAPTER`);
+          runtime.celebrationAt = runtime.elapsed;
+          playLevelComplete();
         }
 
         runtime.runDistance += travelled;
-        const multiplier = runtime.scoreBoostUntil > runtime.elapsed ? 2 : 1;
+        const multiplier = (runtime.scoreBoostUntil > runtime.elapsed ? 2 : 1) * comboMultiplier(runtime.combo);
         runtime.score += travelled * (7.2 + runtime.speed * 0.22) * multiplier;
 
         collectNearbyPickups(runtime);
+
+        // Judge hazards just passed: near-misses and far-lane clears feed the combo.
+        {
+          const routeNow = getActiveRoute(runtime, circuitSet, openingRoutes);
+          for (const hazard of getCircuitHazards(runtime.runSeed, routeNow, pathGraph, campusPathField, runtime.circuitsCompleted)) {
+            if (hazard.routeDistance > runtime.routeDistance - 1 || hazard.routeDistance < runtime.routeDistance - 26) continue;
+            const jkey = `${runtime.circuitsCompleted}:${hazard.id}`;
+            if (runtime.judgedHazards.has(jkey)) continue;
+            runtime.judgedHazards.add(jkey);
+            if (runtime.hitWorldObjects.has(hazard.id)) continue;
+            const wasClean = runtime.hitWorldObjects.has(`clean:${hazard.id}`);
+            const laneDist = Math.abs(runtime.pathLanePosition - hazard.lane);
+            runtime.obstaclesCleared += 1;
+            if (wasClean || laneDist <= 1.15) {
+              runtime.nearMisses += 1;
+              bumpCombo(runtime, 2);
+              runtime.score += 60 * comboMultiplier(runtime.combo);
+              if (runtime.nearMisses % 3 === 1) queueToast(runtime, 'CLOSE! · COMBO UP');
+              playNearMiss();
+            } else {
+              bumpCombo(runtime, 1);
+            }
+          }
+        }
         const landmarkRoute = getActiveRoute(runtime, circuitSet, openingRoutes);
         const landmarkState = getCircuitLandmarkState(landmarkRoute, runtime.routeDistance);
         if (landmarkState) {
+          if (runtime.nearestLandmarkId && runtime.nearestLandmarkId !== landmarkState.current.id && runtime.elapsed > 2) {
+            runtime.landmarkPassAt = runtime.elapsed;
+            playCheckpoint();
+          }
           runtime.nearestLandmarkId = landmarkState.current.id;
           const calloutKey = `${landmarkRoute.id}:${runtime.circuitsCompleted}:${landmarkState.next.id}`;
           if (landmarkState.nextDistance < 34 && runtime.lastLandmarkCallout !== calloutKey) {
@@ -1021,6 +1537,17 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           bestRef.current = nextBest;
           setBest(nextBest);
           setStats(makeRunStats(runtime, newBest, circuitSet, openingRoutes));
+          // File the run under this device's locked runner name (Guest if unclaimed).
+          const lockedPlayer = getPlayer();
+          submitRun({
+            deviceId: lockedPlayer?.deviceId ?? getDeviceId(),
+            name: lockedPlayer?.name ?? 'Guest',
+            score: runtime.score,
+            distance: Math.round(runtime.runDistance),
+            coins: runtime.coins,
+            chapter: runtime.circuitsCompleted + 1,
+            ts: Date.now(),
+          });
           setGamePhase('caught');
           setShowHowTo(false);
         }
@@ -1064,6 +1591,11 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
           event.preventDefault();
           pauseRun();
         }
+      } else if (phaseRef.current === 'countdown' && (key === ' ' || key === 'enter')) {
+        event.preventDefault();
+        runtimeRef.current.countdownT = 0;
+      } else if (phaseRef.current === 'countdown' && (key === 'escape' || key === 'p')) {
+        resetToSetup();
       } else if (phaseRef.current === 'paused' && (key === 'escape' || key === 'p' || key === 'enter')) {
         resumeRun();
       } else if (phaseRef.current === 'intro' && key === 'enter' && profile) {
@@ -1075,7 +1607,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [performAction, pauseRun, resumeRun, resetRun, startRun, profile]);
+  }, [performAction, pauseRun, resumeRun, resetRun, resetToSetup, startRun, profile]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLElement>) => {
     if (phaseRef.current !== 'playing') return;
@@ -1104,42 +1636,27 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 
   if (!campus || loadError) {
     return (
-      <main className="runner-loading">
-        <div className="loading-orbit loading-orbit-one" aria-hidden="true" />
-        <div className="loading-orbit loading-orbit-two" aria-hidden="true" />
-        <div className="loading-card">
-          <div className="loading-brand-row">
-            <div className="brand-lockup loading-brand"><span className="brand-monogram">R</span><span className="brand-name-block"><strong>REC RUN</strong><small>RAJALAKSHMI ENGINEERING COLLEGE</small></span></div>
-            <span className="loading-bib">01 · REC</span>
-          </div>
-          <div className="loading-runner-stage" aria-hidden="true">
-            <svg className="loading-runner-mark" viewBox="0 0 150 126" role="presentation">
-              <path className="loading-speed-line" d="M12 91h28M3 103h31M18 78h21" />
-              <circle cx="91" cy="20" r="9" className="loading-runner-head" />
-              <path d="M87 34 74 57l18 11 16-20" className="loading-runner-body" />
-              <path d="m78 43-19 6-12 16M99 43l17 8 10 16" className="loading-runner-limb loading-runner-arm" />
-              <path d="m82 66-20 18 15 11 19-16M91 68l18 16-8 20-17 8" className="loading-runner-limb loading-runner-leg" />
-              <path d="m72 95-15 1M84 112l-15 3" className="loading-runner-shoe" />
-              <path d="M45 115h86" className="loading-ground-line" />
-              <path d="M18 116h16" className="loading-dash" />
-            </svg>
-            <div className="loading-runner-caption"><small>ON YOUR MARK</small><strong>THE GATE IS OPEN.</strong></div>
-            <span className="loading-route-seal"><i /> CAMPUS RUN / 3 CIRCUITS</span>
+      <main className="run-loading">
+        <div className="run-loading-card">
+          <div className="run-loading-brand">
+            <span className="run-brand-mark">R</span>
+            <span className="run-brand-name"><strong>REC RUN</strong><small>Rajalakshmi Engineering College</small></span>
+            <span className="run-loading-bib">Thandalam</span>
           </div>
           {loadError ? (
             <>
-              <p className="loading-kicker">CAMPUS DATA NOT READY</p>
-              <h1>Could not open<br /><em>the grounds.</em></h1>
-              <p className="loading-message">{loadError.message}</p>
-              <button className="start-button loading-retry" type="button" onClick={triggerLoad}><span>TRY AGAIN</span><RotateCcw size={17} /></button>
+              <p className="run-loading-kicker">Campus data not ready</p>
+              <h1>Could not open<br /><em>the gates.</em></h1>
+              <p className="run-loading-msg">{loadError.message}</p>
+              <button className="run-start-btn" type="button" onClick={triggerLoad}><span>Try again</span><RotateCcw size={17} /></button>
             </>
           ) : (
             <>
-              <p className="loading-kicker">REC / THANDALAM · {Math.round(loadProgress * 100)}%</p>
+              <p className="run-loading-kicker">REC · Thandalam · {Math.round(loadProgress * 100)}%</p>
               <h1>Opening the<br /><em>campus gates.</em></h1>
-              <p className="loading-message">{loadStage}</p>
-              <div className="loading-progress"><i style={{ width: `${Math.round(loadProgress * 100)}%` }} /></div>
-              <span className="loading-percent">TERRAIN + BUILDING DATA · ROUTE READY SOON</span>
+              <p className="run-loading-msg">{loadStage}</p>
+              <div className="run-loading-bar"><i style={{ width: `${Math.round(loadProgress * 100)}%` }} /></div>
+              <span className="run-loading-note">Terrain + buildings + your route — ready in a moment.</span>
             </>
           )}
         </div>
@@ -1149,7 +1666,7 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
 
   return (
     <main
-      className={`runner-app${phase === 'playing' ? ' is-running' : ''}${phase === 'intro' ? ' is-intro' : ''}`}
+      className={`runner-app${phase === 'playing' || phase === 'countdown' ? ' is-running' : ''}${phase === 'intro' ? ' is-intro' : ''}`}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={() => { pointerStartRef.current = null; }}
@@ -1181,14 +1698,15 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
         visibleButtons={visibleButtons}
         musicEnabled={musicEnabled}
         onToggleMusic={toggleMusic}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
       />
       {phase === 'intro' && (
         <>
-          <section className="landing-hero" aria-label="REC RUN campus runner">
-            <span className="landing-hero-kicker"><i /> THE LAST BELL JUST RANG</span>
-            <h1 className="landing-wordmark"><span>REC</span><em>RUN</em></h1>
-            <p className="landing-slogan"><strong>FIND A NEW LINE.</strong><br />KEEP STUDENT CARE BEHIND YOU.</p>
-            <span className="landing-route-sticker"><Sparkles size={13} aria-hidden="true" /> 3 FIXED CIRCUITS · REC CAMPUS</span>
+          <section className="run-hero" aria-label="REC RUN campus runner">
+            <span className="run-hero-kicker"><i /> The last bell just rang</span>
+            <h1 className="run-hero-title"><span>REC</span><em>RUN</em></h1>
+            <p className="run-hero-sub"><strong>Dash the real campus.</strong> Outrun Student Care.</p>
+            <span className="run-hero-chip"><Sparkles size={13} aria-hidden="true" /> 3 chapters · real roads · live landmarks</span>
           </section>
           <SetupPanel
             gender={gender}
@@ -1199,16 +1717,20 @@ function CampusRunner({ onOpenMap }: { onOpenMap: () => void }) {
             canStart={Boolean(profile)}
             visibleButtons={visibleButtons}
             onVisibleButtons={setVisibleButtons}
+            bestScore={best.score}
+            onOpenLeaderboard={() => setLeaderboardOpen(true)}
           />
         </>
       )}
       {phase === 'playing' && showHowTo && (
-        <div className="first-run-note" role="status">
-          <span className="first-run-icon"><ArrowLeft size={14} /><ArrowRight size={14} /></span>
-          <span>←/→ change lanes · tap / ↑ jump · ↓ slide</span>
+        <div className="run-controls-hint" role="status">
+          <span className="run-hint-keys"><kbd>←</kbd><kbd>→</kbd> lanes</span>
+          <span className="run-hint-keys"><kbd>↑</kbd> jump</span>
+          <span className="run-hint-keys"><kbd>↓</kbd> slide · mid-air = slam</span>
           <button type="button" onClick={() => setShowHowTo(false)} aria-label="Dismiss controls hint" data-no-swipe="true"><X size={14} /></button>
         </div>
       )}
+      <Leaderboard open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />
       <Analytics />
     </main>
   );
